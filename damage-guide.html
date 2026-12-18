@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OPERATOR — Interactive Damage &amp; Ballistics Guide</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});"></script>
 <style>
   :root {
     --bg: #0e1116;
@@ -105,6 +109,9 @@
   .zone-label { fill: #0e1116; font-family: var(--mono); font-size: 11px; font-weight: 800; pointer-events: none; text-anchor: middle; }
   .chk-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12.5px; cursor: pointer; }
   .chk-row input { width: auto; }
+  .math-box { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; margin: 10px 0; overflow-x: auto; font-size: 13.5px; }
+  .span-full { grid-column: 1 / -1; }
+  .katex { font-size: 1.02em; color: var(--text); }
 </style>
 </head>
 <body>
@@ -424,60 +431,92 @@
 
   <!-- TAB 4: MECHANICS -->
   <section id="tab-mechanics" class="tab">
-    <div class="grid grid-3">
+    <div class="grid grid-2">
+      <div class="card span-full">
+        <h2>Armor Penetration Curve (<code>BulletInstance.GetPenChance</code>)</h2>
+        <p>Let $d = \operatorname{clamp}\!\left(\frac{\text{durability}}{\text{maxDurability}},\, 0,\, 1\right)$, $P = \text{bullet.armourPenetration}$, and $R = \text{ratingFloat}$:</p>
+        <div class="math-box">
+          $$
+          P_{\text{pen}}(d, P, R) = \begin{cases}
+          1 & \text{if } d \le 0 \;\lor\; R \le 0 \;\lor\; P \ge R \\[6pt]
+          0 & \text{if } d > 0.5 \;\land\; P < R \\[6pt]
+          \operatorname{lerp}\!\left(b(P, R),\, 0.95,\, \dfrac{0.5 - d}{0.45}\right) & \text{if } 0.05 < d \le 0.5 \;\land\; R - 0.5 \le P < R \\[8pt]
+          1 - 0.05 \cdot \dfrac{d}{0.05} & \text{if } 0 < d \le 0.05 \;\land\; R - 0.5 \le P < R \\[8pt]
+          1 - \operatorname{clamp}\!\left(\dfrac{d}{0.05},\, 0,\, 1\right) & \text{if } 0 < d \le 0.5 \;\land\; P < R - 0.5
+          \end{cases}
+          $$
+        </div>
+        <div class="math-box">
+          $$
+          b(P, R) = 0.5 \cdot \operatorname{clamp}\!\bigl(2\,(P - (R - 0.5)),\, 0,\, 1\bigr) \qquad\text{(close-tier base pen at } d = 0.5\text{)}
+          $$
+        </div>
+        <div class="grid grid-2" style="margin-top:8px;">
+          <div class="math-box" style="margin:0;">
+            <b>Blunt Damage (on stop, $\text{dur} > 0$):</b>
+            $$\text{dmg}_{\text{blunt}} = \operatorname{Round}\!\bigl(\text{dmg} \cdot \text{bullet.blunt} \cdot \text{plate.blunt}\bigr)$$
+            <span style="color:var(--muted);font-size:12px;">Zeroes fragmentation and skips bleed rolls (fracture roll still runs).</span>
+          </div>
+          <div class="math-box" style="margin:0;">
+            <b>Durability Loss (every hit, pen or stop):</b>
+            $$\text{dur}' = \max\!\bigl(0,\; \text{dur} - \text{bullet.armorDamage} \cdot \text{plate.armourDamageMult}\bigr)$$
+            <span style="color:var(--muted);font-size:12px;">All player vest plates use $0.40$; player helmets vary ($0.38\text{–}0.65$).</span>
+          </div>
+        </div>
+      </div>
+
       <div class="card">
         <h2>Limb Overflow (Cross-Damage)</h2>
         <p>When a limb takes damage exceeding its remaining HP, the excess overflows <b>before</b> the limb is zeroed:</p>
+        <div class="math-box">
+          $$\text{overflow} = (\text{dmg} - \text{limbHP}) \cdot m_{\text{cross}}$$
+          $$\text{Leg} \xrightarrow{\times m_{\text{leg}}} \text{Stomach} \xrightarrow{\times m_{\text{stom}}} \text{Chest}$$
+        </div>
         <ul>
           <li><b>Arms → Chest:</b> Bot <b>5%</b>, Player <b>15%</b></li>
           <li><b>Legs → Stomach:</b> Bot <b>25%</b>, Player <b>60%</b> (also stops sprint)</li>
           <li><b>Stomach → Chest:</b> Bot <b>85%</b>, Player <b>75%</b></li>
+          <li><b>Blacked Leg → Chest (2-hop):</b> Bot $0.25 \times 0.85 = \mathbf{21.25\%}$, Player $0.60 \times 0.75 = \mathbf{45.0\%}$</li>
         </ul>
-        <p>Because overflow calls <code>TakeDamage</code> recursively, blacked <b>Leg → Stomach → Chest</b> chains both multipliers: <b>21.25%</b> on Bots, <b>45%</b> on Players.</p>
-        <p><b>Lethality:</b> Direct/overflow hits kill at <code>HeadHP &lt;= 1.0</code> or <code>ChestHP &lt;= 0.0</code>. Bleeding kills when <code>TotalHP &lt;= 0</code>.</p>
+        <p><b>Lethality:</b> Direct/overflow hits kill at $\text{HeadHP} \le 1.0$ or $\text{ChestHP} \le 0.0$. Bleeding kills when $\text{TotalHP} \le 0$.</p>
       </div>
 
       <div class="card">
-        <h2>Armor Penetration Curve</h2>
-        <p>Let <code>d = durability / maxDurability</code>, <code>P = armourPenetration</code>, <code>R = rating</code>:</p>
+        <h2>Barriers, Ricochet &amp; Falloff</h2>
+        <div class="math-box">
+          $$P_{\text{barrier}} = \min\!\left(1,\; \left(\frac{P}{R_{\text{surf}}}\right)^{2}\right), \qquad v' = \frac{v}{s_{\text{red}}}, \qquad \text{penAmt}' = \frac{\text{penAmt}}{s_{\text{red}}}$$
+          $$P_{\text{ric}} = c_{\text{ric}} \cdot m_{\text{surf}} \cdot 0.5^{\,n_{\text{ric}}}, \qquad \text{dmg}'_{\text{ric}} = \operatorname{Round}\!\left(\text{dmg} \cdot \frac{\theta}{270}\right)$$
+        </div>
         <ul>
-          <li><code>P &gt;= R</code> or <code>d &lt;= 0</code> → <b>100% Pen</b>.</li>
-          <li><code>d &gt; 0.5</code> and <code>P &lt; R</code> → <b>0% Pen (always stops)</b>.</li>
-          <li><code>0.05 &lt; d &lt;= 0.5</code> &amp; <code>P &gt;= R - 0.5</code> → ramps linearly from <code>0..50%</code> up to <b>95%</b>.</li>
-          <li><code>P &lt; R - 0.5</code> → <b>0%</b> until <code>d &lt; 0.05</code>, then ramps <code>0 → 100%</code>.</li>
-        </ul>
-        <p><b>Blunt Damage:</b> Stopped rounds deal <code>Round(dmg × bullet.blunt × plate.blunt)</code>, zero fragmentation, and skip bleed rolls.</p>
-        <p><b>Durability Loss:</b> Every hit subtracts <code>bullet.armorDamage × plate.armourDamageMult</code> (all player plates use <code>0.40</code>).</p>
-      </div>
-
-      <div class="card">
-        <h2>Barriers, Falloff &amp; Barrels</h2>
-        <ul>
-          <li><b>No Distance Damage/Pen Falloff:</b> Disassembly of <code>BulletInstance.Travel</code> &amp; <code>ProcessBullet</code> confirms <code>speed / _initialSpeed</code> is <b>only</b> passed to <code>Gore.GetGoreDamage</code>. HP damage and <code>armourPenetration</code> do <b>not</b> decay with range or aerodynamic drag (G1/G7 drag only affects drop, flight time, gore, and the 100 m/s ricochet floor).</li>
-          <li><b>Barriers:</b> Pen chance is <code>100%</code> if <code>armourPen &gt;= penResistance</code>, else <code>(armourPen / penResistance)²</code>. Penetrating divides <code>speed</code> and <code>penetrationAmount</code> by <code>speedReduction</code> and deflects aim (3°–14°), but <b>does NOT reduce HP damage</b>.</li>
-          <li><b>Ricochet:</b> Requires <code>speed &gt;= 100</code> and <code>45°–90°</code> angle. Scales HP damage, speed, and pen depth by <code>angle / 270</code>.</li>
-          <li><b>Barrel Length:</b> <b>0 effect</b> on damage, muzzle velocity, pen, or MOA. Only changes gunshot audio bank, optional barrel fire rate, and wall collision / mount geometry.</li>
-          <li><b>Caliber:</b> Only controls chambering and recoil kick (<code>Calibers.Kick</code>).</li>
-          <li><b>Difficulty (0–3 / Realistic / Tier 1):</b> <b>0 effect</b> on HP, armor, or bullet damage. Only scales bot reaction time (<code>0.5–1.5s</code> down to <code>0.13–0.175s</code>), aim speed (up to <code>2×</code> on Tier 1), accuracy (<code>0.25 → 1.00</code>), and kill-shot grouping.</li>
+          <li><b>No Distance Damage/Pen Falloff:</b> Disassembly of <code>BulletInstance.Travel</code> &amp; <code>ProcessBullet</code> confirms $v / v_0$ is <b>only</b> passed to <code>Gore.GetGoreDamage</code>. HP damage and $P$ do <b>not</b> decay with range or G1/G7 drag.</li>
+          <li><b>Barriers:</b> Penetrating divides speed &amp; pen depth by $s_{\text{red}}$, detaches tracer, and adds $\pm 3^\circ\text{–}14^\circ$ random deflection, but <b>does NOT reduce HP damage</b>.</li>
+          <li><b>Ricochet:</b> Requires $v \ge 100\text{ m/s}$, $n_{\text{ric}} < 3$, and $45^\circ \le \theta \le 90^\circ$ (at most $\frac{1}{3}$ damage at $90^\circ$).</li>
+          <li><b>Barrels / Caliber / Difficulty:</b> Barrel length has <b>0 effect</b> on damage/velocity/pen/MOA; caliber only sets chambering &amp; recoil kick; Difficulty (0–3) has <b>0 effect</b> on HP/armor/damage (only bot reaction $0.5\text{–}1.5\text{s} \to 0.13\text{–}0.175\text{s}$, aim speed up to $2\times$, accuracy $0.25 \to 1.00$).</li>
         </ul>
       </div>
 
       <div class="card">
-        <h2>Scopes, Zeroing &amp; BDC</h2>
+        <h2>Explosives &amp; Breaching Formulas</h2>
+        <div class="math-box">
+          $$t = \operatorname{clamp}\!\left(\frac{r - R_{\text{lethal}}}{R_{\max} - R_{\text{lethal}}},\, 0,\, 1\right), \quad \text{dmg} = \operatorname{Round}\!\bigl(\text{dmg}_{\text{base}}(1-t)\cdot \mathcal{U}(0.75,1.25)\cdot c_{\text{cover}}\bigr)$$
+          $$P_{\text{hit}}(0.5\,R_{\text{lethal}} < r \le R_{\text{lethal}}) = 1 - (1 - p_{\text{lethal}})(1 - p_{\text{dmg}})$$
+          $$\text{dmg}_{\text{slap}}(r,\theta) = 300\left(1 - \frac{r}{6.0}\right)^{1.5}\left(1 - \frac{\theta}{35^\circ}\right)$$
+        </div>
         <ul>
-          <li><b>Uncalibrated Reticles:</b> Bullet drop uses real G1/G7 Mach drag + gravity, but scope FOV scales with your <b>Camera/ADS FOV</b> and lens screen height while <code>ReticleScale</code> is an arbitrary per-scope texture scale. Reticle hash marks are <b>not</b> true MIL/MOA or caliber BDC—learn holds per optic + FOV + ammo.</li>
-          <li><b>Zeroing (<code>PageUp</code> / <code>PageDown</code>):</b> Raw angular clicks (<code>0.01° ≈ 0.6 MOA ≈ 1.75 cm @ 100 m</code> per click, max <code>300</code>), <b>not</b> meters.</li>
-          <li><b>Silent Persistence:</b> <code>AssignSavedZero</code> saves your dialed offset per optic/weapon with <b>no HUD readout</b>—count clicks if you dial.</li>
+          <li><b>Radial (40mm / LAW):</b> Rolled independently across all 7 body parts; Head has a <b>70%</b> chance of $0.10\text{–}0.30\times$ blast mitigation.</li>
+          <li><b>Frag Grenades:</b> 500 physical <code>SimulatedShrapnel</code> rays ($400\text{–}1300\text{ m/s}$), each dealing $\mathcal{U}_{\text{int}}(45, 124)$ HP directly (bypasses armor).</li>
         </ul>
       </div>
 
       <div class="card">
-        <h2>Permadeath &amp; Co-op Rules</h2>
+        <h2>Scopes, Zeroing &amp; Permadeath</h2>
+        <div class="math-box">
+          $$\text{FOV}_{\text{scope}} = 2 \arctan\!\left(\frac{\tan(\text{FOV}_{\text{player}}/2) \cdot h_{\text{lens}} \cdot \frac{d_{\text{cal}}}{d_{\text{cal}} - \Delta z}}{M}\right)$$
+        </div>
         <ul>
-          <li><b>Profile-Scoped:</b> Flagged per Cerberus Profile (laptop certificate). Only live PvE ops count (not Op Room/Tutorial/PvP).</li>
-          <li><b>Anti-Alt+F4 &amp; Restart Lock:</b> Death immediately writes <code>CerberusPermadeathPending</code> and locks <b>Restart Operation</b>. Custom profiles are <b>deleted</b>; Default profile progression is <b>wiped</b>.</li>
-          <li><b>Multiplayer:</b> Teammate deaths never wipe your local profile. For co-op achievements (all active ops except COP Cobra), the <b>Host's</b> Permadeath save tracks each surviving client by SteamID (<code>permadeathMate:</code>).</li>
-          <li><b>Co-op Quirks:</b> Same host must host across sessions (if the <b>host</b> dies, everyone's host-stored co-op tracker resets). Non-Permadeath clients can raid with a Permadeath host to carry—and even earn the achievement if they survive every op without risking their own profile.</li>
+          <li><b>Uncalibrated Reticles:</b> Scope FOV scales with your <b>Camera/ADS FOV</b> and lens screen height while <code>ReticleScale</code> is an arbitrary per-scope texture scale—reticle marks are <b>not</b> true MIL/MOA or caliber BDC.</li>
+          <li><b>Zeroing (<code>PageUp</code> / <code>PageDown</code>):</b> Raw angular clicks ($0.01^\circ \approx 0.175\text{ MIL} \approx 0.60\text{ MOA} \approx 1.75\text{ cm @ }100\text{ m}$, max $300$), saved silently per optic/weapon with <b>no HUD readout</b>.</li>
+          <li><b>Permadeath &amp; Co-op:</b> Profile-scoped (live PvE ops only); death writes <code>CerberusPermadeathPending</code> (anti-Alt+F4) and locks <b>Restart Operation</b>. Teammate deaths never wipe your profile. Co-op achievement runs (all active ops except COP Cobra) are tracked on the <b>Host's</b> Permadeath save per SteamID (<code>permadeathMate:</code>): same host must host across sessions, host death resets everyone's tracker, and non-Permadeath clients can carry a Permadeath host (and earn the achievement if they survive every op).</li>
         </ul>
       </div>
     </div>

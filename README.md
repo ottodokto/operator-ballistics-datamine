@@ -13,7 +13,9 @@ Reverse-engineered ballistics, armor, limb-overflow, explosive, and enemy-roster
 - **Steam BuildID:** `27475140` (`GameAssembly.dll` timestamp `2026-12-17 23:26 UTC`)
 - **Engine / Binary Format:** Unity serialized assets `v23` + IL2CPP metadata `v108`
 
-> **Disclaimer:** This is an unofficial community reference and educational reverse-engineering project. It is not affiliated with, endorsed by, or connected to the developers or publishers of **OPERATOR**. No game binaries, assets, or copyrighted media are redistributed here—only extracted statistical tables, documented mechanics, and standalone inspection tools. Because OPERATOR is actively updated, exact values and mechanics may change in future patches.
+> **Disclaimer:** This is an unofficial community reference and educational reverse-engineering project. It is not affiliated with, endorsed by, or connected to the developers or publishers of **OPERATOR**. No game binaries, assets, or copyrighted media are redistributed here—only extracted statistical tables, documented mechanics, and standalone inspection tools.
+>
+> **AI-Generated Content Notice:** The extraction tools, technical documentation, and interactive HTML guide in this repository were **mostly AI-generated** from direct inspection of the game's IL2CPP binary and Unity assets. While formulas and values were cross-checked against disassembly and serialized data, errors or edge-case discrepancies may still exist, and exact values/mechanics may change in future game patches.
 
 ---
 

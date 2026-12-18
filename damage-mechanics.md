@@ -127,29 +127,42 @@ Mechanically, helmets and vest plates **both use the exact same `Armour` compone
 
 ### Penetration Formula (`BulletInstance.GetPenChance`)
 
-Let `d = clamp(durability / maxDurability, 0, 1)`, `P = bullet.armourPenetration`, `R = ratingFloat`:
+Let $d = \operatorname{clamp}\!\left(\frac{\text{durability}}{\text{maxDurability}},\, 0,\, 1\right)$, $P = \text{bullet.armourPenetration}$, and $R = \text{ratingFloat}$:
 
-1. **Guaranteed penetration (`100%`)** if `d <= 0`, `R <= 0`, or **`P >= R`**.
-   - Note: when `P >= R`, `ProcessBullet` takes a fast path: guaranteed pen, no roll, and `penetrationAmount` fallback divisor is halved (`× 0.5`).
-2. **Guaranteed stop (`0%`)** if `d > 0.5` and `P < R`.
-   - Above 50% durability, a plate **always** stops any round whose `armourPenetration` is below its rating.
-3. **Degraded plate (`0 < d <= 0.5`) and `P < R`:**
-   - **Close tier (`P >= R - 0.5`):**
-     - If `d > 0.05`:
-       - `baseChance = clamp((P - (R - 0.5)) * 2, 0, 1) * 0.5` (linearly `0%..50%` across the 0.5-tier gap)
-       - `t = clamp((0.5 - d) / 0.45, 0, 1)`
-       - `penChance = lerp(baseChance, 0.95, t)` (ramps smoothly to `95%` at `d = 0.05`)
-     - If `d <= 0.05`: `penChance = 1.0 - 0.05 * clamp(d / 0.05, 0, 1)` (`95%..100%`).
-   - **Under-tiered (`P < R - 0.5`):**
-     - `penChance = 1.0 - clamp(d / 0.05, 0, 1)` → **`0%` until durability drops below `5%`**, then ramps linearly `0% → 100%` as `d: 0.05 → 0`.
+$$
+P_{\text{pen}}(d, P, R) = \begin{cases}
+1 & \text{if } d \le 0 \;\lor\; R \le 0 \;\lor\; P \ge R \\[6pt]
+0 & \text{if } d > 0.5 \;\land\; P < R \\[6pt]
+\operatorname{lerp}\!\left(b(P, R),\, 0.95,\, \frac{0.5 - d}{0.45}\right) & \text{if } 0.05 < d \le 0.5 \;\land\; R - 0.5 \le P < R \\[6pt]
+1 - 0.05 \cdot \frac{d}{0.05} & \text{if } 0 < d \le 0.05 \;\land\; R - 0.5 \le P < R \\[6pt]
+1 - \operatorname{clamp}\!\left(\frac{d}{0.05},\, 0,\, 1\right) & \text{if } 0 < d \le 0.5 \;\land\; P < R - 0.5
+\end{cases}
+$$
+
+where the close-tier base chance at $d = 0.5$ is:
+
+$$
+b(P, R) = 0.5 \cdot \operatorname{clamp}\!\bigl(2\,(P - (R - 0.5)),\, 0,\, 1\bigr)
+$$
+
+- **Guaranteed penetration ($100\%$):** When $P \ge R$, `ProcessBullet` takes a fast path with no roll and halves the fallback `penetrationAmount` divisor ($\times 0.5$).
+- **Guaranteed stop ($0\%$):** Above $50\%$ durability ($d > 0.5$), a plate **always** stops any round with $P < R$.
+- **Under-tiered ($P < R - 0.5$):** Remains **$0\%$** until durability drops below $5\%$, then ramps linearly $0\% \to 100\%$ as $d: 0.05 \to 0$.
 
 ### Blunt Damage & Durability Loss
 
-- **Blunt multiplier (when plate has durability > 0):**
-  - `_bluntDamageMultiplier = bullet.bluntDamageMultiplier × plate.bluntDamageMultiplier`.
-  - If the round is **stopped**, `damage = RoundToInt(damage × _bluntDamageMultiplier)`, fragmentation is zeroed, and no bleed roll occurs (fracture roll still executes).
+- **Blunt damage (when stopped by a plate with $\text{durability} > 0$):**
+
+$$
+\text{dmg}_{\text{blunt}} = \operatorname{RoundToInt}\!\left(\text{dmg} \cdot \text{bullet.bluntDamageMultiplier} \cdot \text{plate.bluntDamageMultiplier}\right)
+$$
+
+  Fragmentation is zeroed and no bleed roll occurs (fracture roll still executes).
 - **Plate durability loss (every hit, pen or stop):**
-  - `plate.durability = max(0, plate.durability - bullet.armorDamage × plate.armourDamageMultiplier)`.
+
+$$
+\text{durability}' = \max\!\bigl(0,\; \text{durability} - \text{bullet.armorDamage} \cdot \text{plate.armourDamageMultiplier}\bigr)
+$$
 
 ---
 
@@ -175,29 +188,37 @@ Let `d = clamp(durability / maxDurability, 0, 1)`, `P = bullet.armourPenetration
 
 ### Barrier Penetration Rules (`BulletInstance.ProcessBullet`)
 
-1. **Penetration probability** (non-armor surface with `penetrationResistance > 0`):
-   - `ratio = bullet.armourPenetration / surface.penetrationResistance`
-   - If `ratio >= 1.0`: **guaranteed penetration** (note: `penetrationResistance` is on the same scale as `armourPenetration`, so most rifle/pistol rounds have `armourPenetration >= 1.0`, exceeding every surface except Dirt at `3.0`).
-   - If `ratio < 1.0`: penetration probability is **`ratio²`** (`Random.value <= ratio²`). On failure, the bullet stops.
+1. **Penetration probability** (non-armor surface with $R_{\text{surf}} = \text{surface.penetrationResistance} > 0$):
+
+$$
+P_{\text{barrier}} = \min\!\left(1,\; \left(\frac{P}{R_{\text{surf}}}\right)^{2}\right)
+$$
+
+   (Note: $R_{\text{surf}}$ is on the same scale as `armourPenetration`, so most rifle/pistol rounds have $P \ge 1.0$, guaranteeing penetration on every surface except Dirt at $3.0$.)
 2. **Exit thickness check:**
    - The bullet projects forward by `penetrationAmount` (in meters) and raycasts backward against the struck collider to find the exit point.
    - If the exit point is found, the bullet resumes `0.001 m` past the exit; otherwise it steps `0.05 m` forward from impact.
 3. **Post-penetration penalties:**
-   - `penetrationAmount /= surface.speedReduction` — if `penetrationAmount < 0.01`, the bullet retires.
-   - `speed /= surface.speedReduction` (and velocity vector is divided by `speedReduction`).
-   - Velocity direction is randomly rotated by `Random.Range(0, surface.penetrationDeflection)` degrees around a random axis.
+   - $\text{penetrationAmount}' = \frac{\text{penetrationAmount}}{\text{speedReduction}}$ (retires if $< 0.01\text{ m}$).
+   - $v' = \frac{v}{\text{speedReduction}}$, with velocity direction randomly rotated by $\theta \sim \mathcal{U}(0,\, \text{penetrationDeflection})$ degrees around a random axis.
    - Tracer is detached (`ReleaseTracer`).
    - **HP damage (`BulletInstance.damage`) is NOT reduced by barrier penetration**—only gore damage (via speed loss) and subsequent penetration depth are reduced.
-- **Layer mask & foliage/trees:** `GameManager.clientLayerMask = 0x1011` (Layers `0 Default`, `4 Water`, `12 Hitbox`; `nonClientLayerMask = 0x1051` adds `6 LocalPlayer`). Bullets ignore Layer `10 BotVisionBlocker` and non-collider grass/bushes, but **Terrain tree trunk `CapsuleCollider`s** (e.g., `Pine 004–007`, `r = 0.20–0.35 m` before scaling) and static tree/branch/fence props sit on Layer `0`. Grazing one triggers `3°–13.13°` random deflection and detaches the tracer (`ReleaseTracer`). Because bullets spawn from the physical muzzle with height-over-bore, tight peeks past trunks or fences can clip a Layer `0` collider even with a clear sight picture.
+- **Layer mask & foliage/trees:** `GameManager.clientLayerMask = 0x1011` (Layers `0 Default`, `4 Water`, `12 Hitbox`; `nonClientLayerMask = 0x1051` adds `6 LocalPlayer`). Bullets ignore Layer `10 BotVisionBlocker` and non-collider grass/bushes, but **Terrain tree trunk `CapsuleCollider`s** (e.g., `Pine 004–007`, $r = 0.20\text{–}0.35\text{ m}$ before scaling) and static tree/branch/fence props sit on Layer `0`. Grazing one triggers $3^\circ\text{–}13.13^\circ$ random deflection and detaches the tracer (`ReleaseTracer`). Because bullets spawn from the physical muzzle with height-over-bore, tight peeks past trunks or fences can clip a Layer `0` collider even with a clear sight picture.
 
 ### Ricochet Rules (`BulletInstance.Richochet`)
 
-- Requires `speed >= 100`, `ricochetCount < maxRicochets` (3), and `minRicochetAngle <= angle <= 90°` (where `angle` is `Vector3.Angle(-dir, normal)`).
-- Effective chance: `bullet.ricochetChance × surface.ricochetMultiplier × 0.5^(ricochetCount)` (rolled against `0..100`).
-- On ricochet:
-  - `speed *= angle / 270`
-  - `penetrationAmount *= angle / 270`
-  - `damage = RoundToInt(damage × angle / 270)` (at most 1/3 damage at 90°).
+- Requires $v \ge 100\text{ m/s}$, $n_{\text{ric}} < 3$, and $\theta_{\min} \le \theta \le 90^\circ$ where $\theta = \angle(-\hat{v},\, \hat{n})$.
+- Effective chance (rolled against $0\text{..}100$):
+
+$$
+P_{\text{ric}} = \text{bullet.ricochetChance} \cdot \text{surface.ricochetMultiplier} \cdot 0.5^{\,n_{\text{ric}}}
+$$
+
+- On ricochet (at most $\frac{1}{3}$ damage at $90^\circ$):
+
+$$
+v' = v \cdot \frac{\theta}{270}, \qquad \text{penetrationAmount}' = \text{penetrationAmount} \cdot \frac{\theta}{270}, \qquad \text{dmg}' = \operatorname{RoundToInt}\!\left(\text{dmg} \cdot \frac{\theta}{270}\right)
+$$
 
 ---
 
@@ -290,18 +311,26 @@ Used by **40×46mm** grenades and **M72 LAW** rockets. Only detonates if flight 
 
 For **each of the 7 body parts independently** (`Head`, `Chest`, `Stomach`, `LArm`, `RArm`, `LLeg`, `RLeg`):
 
-1. **Range check:** If `distance >= explosionRange` or `coverMultiplier <= 0`, that part takes `0`.
-2. **Distance falloff:**
-   - `t = clamp((distance - lethalRange) / (explosionRange - lethalRange), 0, 1)`
-   - Inside `lethalRange`, `t = 0` (100% of base damage). Outside, linear falloff `1 - t`.
-3. **Random variance:** `dmg = RoundToInt(baseDamage × (1 - t) × Random.Range(0.75, 1.25))`.
-4. **Head blast protection:** On `Head`, there is a **70% chance** to multiply `dmg` by `Random.Range(0.10, 0.30)`.
-5. **Cover attenuation (`ExplosionCoverQuery.GetMultiplier`):** `dmg = RoundToInt(dmg × coverMultiplier)`. Walls subtract `wallDamageLoss` (0.25) weighted by thickness and `wallDistanceInfluence` (0.50); terrain multiplies by `terrainDamageMultiplier` (0.10).
-6. **Per-part hit chance:**
-   - `distance <= lethalRange × 0.5`: **100% guaranteed hit**.
-   - `lethalRange × 0.5 < distance <= lethalRange`: rolls `lethalRangeHitChance`; if that fails, **falls through** to roll `damageRangeHitChance` too, so effective hit chance is `1 - (1 - lethalHitCh) × (1 - dmgHitCh)`.
-   - `lethalRange < distance < explosionRange`: rolls `damageRangeHitChance`.
-7. **Overflow applies normally**—so hits to `Stomach`, `Arms`, and `Legs` all overflow into `Chest`, making even partial-cover blasts lethal when multiple limbs are hit simultaneously.
+1. **Range check:** If $r \ge R_{\max}$ or $c_{\text{cover}} \le 0$, that part takes $0$.
+2. **Distance falloff & random variance:**
+
+$$
+t = \operatorname{clamp}\!\left(\frac{r - R_{\text{lethal}}}{R_{\max} - R_{\text{lethal}}},\, 0,\, 1\right), \qquad \text{dmg} = \operatorname{RoundToInt}\!\Bigl(\text{dmg}_{\text{base}} \cdot (1 - t) \cdot \mathcal{U}(0.75, 1.25)\Bigr)
+$$
+
+3. **Head blast protection:** On `Head`, there is a **$70\%$ chance** to multiply $\text{dmg}$ by $\mathcal{U}(0.10, 0.30)$.
+4. **Cover attenuation (`ExplosionCoverQuery.GetMultiplier`):** $\text{dmg}' = \operatorname{RoundToInt}(\text{dmg} \cdot c_{\text{cover}})$. Walls subtract `wallDamageLoss` ($0.25$) weighted by thickness and `wallDistanceInfluence` ($0.50$); terrain multiplies by `terrainDamageMultiplier` ($0.10$).
+5. **Per-part hit probability:**
+
+$$
+P_{\text{hit}}(r) = \begin{cases}
+1 & \text{if } r \le 0.5\,R_{\text{lethal}} \\[4pt]
+1 - (1 - p_{\text{lethal}})(1 - p_{\text{dmg}}) & \text{if } 0.5\,R_{\text{lethal}} < r \le R_{\text{lethal}} \quad (\text{fallthrough}) \\[4pt]
+p_{\text{dmg}} & \text{if } R_{\text{lethal}} < r < R_{\max}
+\end{cases}
+$$
+
+6. **Overflow applies normally**—so hits to `Stomach`, `Arms`, and `Legs` all overflow into `Chest`, making even partial-cover blasts lethal when multiple limbs are hit simultaneously.
 
 ### B. Frag Grenades (`GrenadeExplosive` + `SimulatedShrapnel`)
 
@@ -309,17 +338,20 @@ Frag grenades do **not** use a simple radial HP formula; they spawn physical hig
 
 - **Defaults (`GrenadeExplosive..ctor`):** `fragmentCount = 500`, `minSpeed = 400 m/s`, `maxSpeed = 1300 m/s`, `targetedFragmentSpread = 5°`, `fragmentGoreDamage = 20`, `blastGoreDamage = 600` within `blastGoreRadius = 3.0 m`.
 - **Per-fragment hit (`SimulatedShrapnel.ProcessHit`):**
-  - Deals **`Random.Range(45, 125)`** HP damage (**45–124**, mean **84.5**) to the struck body part (bypasses `BulletInstance` armor checks and goes straight to `Health.ProcessAIDamage` / `Health.TakeDamage`).
-  - **25% bleed chance** with `Random.Range(1, 25)` bleed damage.
-  - Applies `fragmentGoreDamage` scaled by `(impactSpeed / initialSpeed)^goreSpeedFalloff`.
-- Within `3 m`, `ApplyBlastGore` also applies `600` blast gore damage directly.
+  - Deals $\mathcal{U}_{\text{int}}(45, 124)$ HP damage (mean $84.5$) to the struck body part (bypasses `BulletInstance` armor checks and goes straight to `Health.ProcessAIDamage` / `Health.TakeDamage`).
+  - **$25\%$ bleed chance** with $\mathcal{U}_{\text{int}}(1, 24)$ bleed damage.
+  - Applies `fragmentGoreDamage` scaled by $(v_{\text{impact}} / v_{\text{init}})^{\text{goreSpeedFalloff}}$.
+- Within $3\text{ m}$, `ApplyBlastGore` also applies $600$ blast gore damage directly.
 
 ### C. Breaching Slap Charge (`SlapChargeExplosive`)
 
-Directional shaped-charge blast cone (`SlapChargeExplosive..ctor` + `DamageLogic`):
+Directional shaped-charge blast cone (`SlapChargeExplosive..ctor` + `DamageLogic`) with $R_{\max} = 6.0\text{ m}$, $\theta_{\text{half}} = 35^\circ$, and $\text{dmg}_{\text{base}} = 300$:
 
-- **Cone geometry:** `maxRange = 6.0 m`, `halfAngle = 35°` forward from the blast face.
-- **Damage formula:** `baseDamage = 300`, scaled by `(1 - distance / maxRange)^1.5 × (1 - angle / halfAngle)^1.0`, applied across body parts in the cone (with reduced `0.1×` / `0.05×` / `0.005×` falloff bands for off-cone / rear / distance tiers).
+$$
+\text{dmg}(r, \theta) = 300 \cdot \left(1 - \frac{r}{6.0}\right)^{1.5} \cdot \left(1 - \frac{\theta}{35^\circ}\right)
+$$
+
+Applied across body parts in the cone (with reduced $0.1\times$ / $0.05\times$ / $0.005\times$ falloff bands for off-cone / rear / distance tiers).
 
 ---
 
