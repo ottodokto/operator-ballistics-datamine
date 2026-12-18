@@ -1,0 +1,439 @@
+# OPERATOR Character Damage, Overflow, Armor, Barriers, Caliber & Barrel Length
+
+Findings traced directly from `GameAssembly.dll` (IL2CPP disassembly), `global-metadata.dat`, and the Unity asset files (`sharedassets0.assets`, `sharedassets1.assets`, `globalgamemanagers.assets`). Pairs with [gun-damage.md](gun-damage.md).
+
+---
+
+## 1. End-to-End Damage Pipeline (`BulletInstance.ProcessBullet`)
+
+When a projectile step hits a collider (`BulletInstance.Travel` → `CastStep` → `ProcessBullet`):
+
+1. **Speed fraction** is recorded for gore scaling: `speedFraction = currentSpeed / initialSpeed` (clamped `[0, 1]`).
+2. **Armor check** (if the hit collider has an `Armour` component):
+   - Armor penetration vs. `ArmourRating` and current durability is resolved (see Section 3).
+   - If the round is **stopped**, `BulletInstance.damage` is replaced by `RoundToInt(damage * _bluntDamageMultiplier)`, `armourPenetration` is set to `0`, and the bullet retires after applying blunt damage.
+   - Regardless of penetration or stop, plate durability is reduced by `bullet.armorDamage * plate.armourDamageMultiplier`.
+3. **Barrier / Ricochet check** (if not hitting armor, or after resolving armor):
+   - `Richochet(surface)` runs if `speed >= 100` and impact angle is between `minRicochetAngle` (45° on all rounds) and `90°`.
+   - If the round **penetrates** a surface (see Section 4), `speed`, velocity, and `penetrationAmount` are divided by `surface.speedReduction`, and trajectory is randomly deflected up to `surface.penetrationDeflection` degrees.
+4. **Character hit** (if the collider belongs to a `Health` component and isn't op-room/spawn protected):
+   - **Fragmentation roll** (only if the round penetrated armor or hit unarmored):
+     - If `Random.value < bullet.fragmentationChance`, bonus fragmentation damage is `bullet.damage * Random.Range(0, bullet.maxFragmentationMultiplier)`.
+     - If stopped by armor (`r13b == 0`), fragmentation bonus is forced to `0`.
+   - **Arm multiplier** (player/direct tag path, `LArm`/`RArm`):
+     - `finalDamage = RoundToInt(damage * armDamageMultiplier) + RoundToInt(fragDamage)` (note: all standard player rounds have `armDamageMultiplier = 1.0`; only `GenericBullet` uses `1.8`).
+   - **AI path (`Health.ProcessAIDamage`)**:
+     - Sends `damage + fragDamage` to `ApplyHitDamageServer` → `Health.TakeDamage` (and applies limb/head gore via `Gore.GetGoreDamage`).
+   - **Bleeding & Fracture**:
+     - On penetration/unarmored hit: rolls `Random.Range(0, 100) < HeavyBleedChance` (applies bleed of `10` dmg/tick), else `< bleedChance` (applies `RoundToInt(bleedDamage)`).
+     - Rolls `Random.Range(0, 100) < FractureChance` → `CMD_Fracture` on the hit body part.
+
+> **Important:** `BulletInstance.damage` is **not** reduced by flight distance / aerodynamic drag or by passing through a barrier. Only **armor stops** (blunt multiplier) and **ricochets** (`angle / 270`) reduce HP damage. Aerodynamic drag and barrier speed loss *do* reduce **gore damage** (`(impactSpeed / muzzleSpeed) ^ goreSpeedFalloff`), ricochet eligibility (`speed >= 100`), and further barrier penetration (`penetrationAmount`).
+
+---
+
+## 2. Character HP Pools, Lethality & Limb Overflow (`Health`)
+
+### Authored HP Pools & Cross-Damage Multipliers
+
+| Profile (Asset Source) | Head | Chest | Stomach | LArm / RArm | LLeg / RLeg | `ArmsDamageCross` | `StomachDamageCross` | `LegsDamageCross` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `Health..ctor` (code defaults) | 35 | 80 | 85 | 45 | 55 | 0.05 | 0.60 | 0.40 |
+| **Bot** (`sharedassets1.assets`, `pathId=64174`) | **35** | **65** | **50** | **25** | **60** | **0.05** | **0.85** | **0.25** |
+| **Player** (`sharedassets1.assets`, `pathId=73128`) | **35** | **90** | **85** | **90** | **65** | **0.15** | **0.75** | **0.60** |
+
+### How Overflow ("Cross-Damage") Works (`Health.TakeDamageServer` → `Health.ProcessCrossDamage`)
+
+`TakeDamageServer` runs `ProcessCrossDamage` **before** subtracting damage from the struck limb, so any damage exceeding the limb's remaining HP overflows immediately:
+
+| Struck Part | Trigger Condition | Overflow Formula | Destination Part | Side Effect |
+|---|---|---|---|---|
+| **LArm / RArm** | `limbHP - damage < 0` | `(damage - limbHP) × ArmsDamageCross` | **Chest** | — |
+| **LLeg / RLeg** | `limbHP - damage < 0` | `(damage - limbHP) × LegsDamageCross` | **Stomach** | `SendStopRunToOwner()` (disables sprinting) |
+| **Stomach** | `stomachHP - damage <= 0` | `(damage - stomachHP) × StomachDamageCross` | **Chest** | Preserves original `crossedDamage` source if already crossed |
+
+Because `ProcessCrossDamage` calls `Health.TakeDamage` **recursively**, leg damage cascades through **two** hops once both the leg and stomach are blacked (0 HP):
+
+$$\text{Leg} \xrightarrow{\times \text{LegsDamageCross}} \text{Stomach} \xrightarrow{\times \text{StomachDamageCross}} \text{Chest}$$
+
+- **Effective blacked-limb → Chest transfer rate:**
+  - **Bot:** Arm → Chest = **5%**, Stomach → Chest = **85%**, Leg → Stomach → Chest = `0.25 × 0.85` = **21.25%**.
+  - **Player:** Arm → Chest = **15%**, Stomach → Chest = **75%**, Leg → Stomach → Chest = `0.60 × 0.75` = **45.0%**.
+
+### Death Conditions (`Health.ApplyDamage`)
+
+- **Direct / overflow hit (non-bleeding):**
+  - **Head:** kills at `HeadHP <= 1.0` (strictly `1.0f`, not `0.0f`!).
+  - **Chest:** kills at `ChestHP <= 0.0`.
+  - **Stomach, Arms, Legs:** never kill directly; they only kill by overflowing into Chest (or via gore dismemberment / `SERVER_DieFromGore`).
+- **Bleeding (`shooterID == -3`):**
+  - Overflow damage has a minimum floor of `1.0` (`max(1, overflow × crossMult)`).
+  - Uncrossed bleed ticks on Head/Chest do not trigger instant-death at 0; bleeding kills once `TotalHP <= 0`.
+
+---
+
+## 3. Armor & Plates (`Armour`, `ArmourRating`, `GearPlates`, `BulletInstance.GetPenChance`)
+
+### Numeric `ArmourRating` Scale (`BulletInstance..cctor`)
+
+| `ArmourRating` Enum | Numeric Resistance |
+|---|---:|
+| `LVL_One` | 1.0 |
+| `LVL_Two` | 1.5 |
+| `LVL_TwoA` | 2.0 |
+| `LVL_ThreeA` | 2.5 |
+| `LVL_Three` | 3.0 |
+| `LVL_ThreePlus` | 3.5 |
+| `LVL_Four` | 4.0 |
+| `LVL_Five` | 4.5 |
+| `LVL_Six` | 5.0 |
+
+### Player Vest Plate Presets (`AttachmentSystem.Characters.GearPlates..cctor`)
+
+| Plate Option | Rating Enum | Resistance | Durability | `BluntDamageMultiplier` | `ArmourDamageMultiplier` | Weight |
+|---|---|---:|---:|---:|---:|---:|
+| None | `LVL_One` (unfitted) | 0 | 0 | 1.00 | 1.00 | 0.0 |
+| **Level IIIA soft armour** | `LVL_ThreeA` | **2.5** | 80 | 0.90 | 0.40 | 2.0 |
+| **Level III plates** | `LVL_Three` | **3.0** | 100 | 0.85 | 0.40 | 3.5 |
+| **Level III+ plates** | `LVL_ThreePlus` | **3.5** | 120 | 0.80 | 0.40 | 5.0 |
+| **Level IV plates** | `LVL_Four` | **4.0** | 140 | 0.75 | 0.40 | 7.0 |
+
+### Helmets vs. Body Armor (`CharacterSettings.Equip`, `GearItem`)
+
+Mechanically, helmets and vest plates **both use the exact same `Armour` component** and run through the exact same `BulletInstance.ProcessBullet` → `GetPenChance` / blunt / durability-loss logic. However, they differ sharply in **stats, stat source, and practical lethality**:
+
+| Aspect | Body Armor (`CharacterSettings.bodyPlate`) | Helmets (`CharacterSettings.helmet`) |
+|---|---|---|
+| **Stat source** | Chosen `GearPlates.Plate` preset (`IIIA`, `III`, `III+`, `IV`) | Authored directly on each helmet's `GearItem` asset |
+| **Max protection** | Up to **Level IV (`4.0`)** | Caps at **Level IIIA (`2.5`)** (no rifle-rated player helmet) |
+| **Blunt multiplier** | `0.90` (IIIA) down to `0.75` (IV) | **`1.00` on every helmet** (full bullet blunt factor) |
+| **Durability & wear** | `80–140` dur, uniform `0.40` armor-damage mult | `30–60` dur, model-specific `0.38–0.65` armor-damage mult |
+| **Blunt lethality** | Chest has `65–90 HP` → stops usually survive blunt | Head has `35 HP` (kills at `<= 1.0 HP`) → high-blunt stops can still 1-tap (e.g., **9x19 AP** `72 × 0.50 × 1.00 = 36` blunt kills through a fresh IIIA helmet!) |
+| **Coverage** | Protects vest plate colliders | Only protects where the helmet collider sits (exposed face/jaw bypasses helmet completely) |
+
+#### Extracted Player Helmet Stats (`sharedassets1.assets`, `GearItem`)
+
+| Helmet | Rating | Resistance | Durability | `BluntDamageMultiplier` | `ArmourDamageMultiplier` | Effective Dur (`Dur / Mult`) |
+|---|---|---:|---:|---:|---:|---:|
+| **Ops-Core FAST MT Super High Cut** | `LVL_ThreeA` | 2.5 | 55 | 1.00 | 0.38 | **144.7** |
+| **IHIPS US ARMY** | `LVL_ThreeA` | 2.5 | 55 | 1.00 | 0.45 | **122.2** |
+| **Ops-Core FAST XP Ballistic Helmet** | `LVL_ThreeA` | 2.5 | 60 | 1.00 | 0.55 | **109.1** |
+| **Crye Airframe** | `LVL_ThreeA` | 2.5 | 45 | 1.00 | 0.60 | **75.0** |
+| **Team Wendy EXFIL** | `LVL_ThreeA` | 2.5 | 40 | 1.00 | 0.55 | **72.7** |
+| **ATE HHV Ballistic Helmet** | `LVL_ThreeA` | 2.5 | 30 | 1.00 | 0.65 | **46.2** |
+| **MICH Low Cut** | `LVL_One` *(quirk)* | **1.0** | 45 | 1.00 | 0.60 | **75.0** |
+
+*(Note: Bot `Armour` components authored in `sharedassets1.assets` default to `bluntDamageMultiplier = 0.15`, `armourDamageMultiplier = 0.40`, with ratings like `LVL_ThreeA (dur 25 or 80)` and `LVL_Three (dur 120)`.)*
+
+### Penetration Formula (`BulletInstance.GetPenChance`)
+
+Let `d = clamp(durability / maxDurability, 0, 1)`, `P = bullet.armourPenetration`, `R = ratingFloat`:
+
+1. **Guaranteed penetration (`100%`)** if `d <= 0`, `R <= 0`, or **`P >= R`**.
+   - Note: when `P >= R`, `ProcessBullet` takes a fast path: guaranteed pen, no roll, and `penetrationAmount` fallback divisor is halved (`× 0.5`).
+2. **Guaranteed stop (`0%`)** if `d > 0.5` and `P < R`.
+   - Above 50% durability, a plate **always** stops any round whose `armourPenetration` is below its rating.
+3. **Degraded plate (`0 < d <= 0.5`) and `P < R`:**
+   - **Close tier (`P >= R - 0.5`):**
+     - If `d > 0.05`:
+       - `baseChance = clamp((P - (R - 0.5)) * 2, 0, 1) * 0.5` (linearly `0%..50%` across the 0.5-tier gap)
+       - `t = clamp((0.5 - d) / 0.45, 0, 1)`
+       - `penChance = lerp(baseChance, 0.95, t)` (ramps smoothly to `95%` at `d = 0.05`)
+     - If `d <= 0.05`: `penChance = 1.0 - 0.05 * clamp(d / 0.05, 0, 1)` (`95%..100%`).
+   - **Under-tiered (`P < R - 0.5`):**
+     - `penChance = 1.0 - clamp(d / 0.05, 0, 1)` → **`0%` until durability drops below `5%`**, then ramps linearly `0% → 100%` as `d: 0.05 → 0`.
+
+### Blunt Damage & Durability Loss
+
+- **Blunt multiplier (when plate has durability > 0):**
+  - `_bluntDamageMultiplier = bullet.bluntDamageMultiplier × plate.bluntDamageMultiplier`.
+  - If the round is **stopped**, `damage = RoundToInt(damage × _bluntDamageMultiplier)`, fragmentation is zeroed, and no bleed roll occurs (fracture roll still executes).
+- **Plate durability loss (every hit, pen or stop):**
+  - `plate.durability = max(0, plate.durability - bullet.armorDamage × plate.armourDamageMultiplier)`.
+
+---
+
+## 4. Barriers & Ricochet (`SurfaceInformation`, `ProcessBullet`, `Richochet`)
+
+### Extracted `SurfaceInformation` Table (`sharedassets0.assets` & `sharedassets1.assets`)
+
+| Surface | `penetrationResistance` | `speedReduction` | `penetrationDeflection` (°) | `ricochetMultiplier` | `ricochetDeflection` |
+|---|---:|---:|---:|---:|---:|
+| Paper | 0.0 | 1.00 | 0.0 | 0.000 | 0.00 |
+| Carpet | 0.2 | 1.05 | 0.3 | 0.035 | 0.20 |
+| Wood | 0.5 | 1.10 | 5.0 | 0.200 | 0.20 |
+| Glass | 0.5 | 1.10 | 0.5 | 0.000 | 0.20 |
+| Grass / Gravel | 0.5 | 1.10 | 5.0 | 0.200 | 0.20 |
+| Mud / Sand | 0.5 | 1.10 | 5.0 | 0.100 | 0.20 |
+| Water | 0.5 | 1.10 | 5.0 | 0.300 | 0.20 |
+| Metal / Metal Quiet | 0.5 | 1.10 | 5.0 | 1.000 | 0.20 |
+| Default | 0.5 | 1.50 | 3.0 | 0.500 | 0.50 |
+| Flesh | 0.5 | 2.00 | 1.0 | 0.000 | 0.40 |
+| Brick | 0.5 | 3.00 | 12.0 | 0.100 | 0.75 |
+| Concrete | 0.8 | 3.50 | 14.17 | 0.200 | 0.882 |
+| Dirt | 3.0 | 4.00 | 13.13 | 0.200 | 0.60 |
+
+### Barrier Penetration Rules (`BulletInstance.ProcessBullet`)
+
+1. **Penetration probability** (non-armor surface with `penetrationResistance > 0`):
+   - `ratio = bullet.armourPenetration / surface.penetrationResistance`
+   - If `ratio >= 1.0`: **guaranteed penetration** (note: `penetrationResistance` is on the same scale as `armourPenetration`, so most rifle/pistol rounds have `armourPenetration >= 1.0`, exceeding every surface except Dirt at `3.0`).
+   - If `ratio < 1.0`: penetration probability is **`ratio²`** (`Random.value <= ratio²`). On failure, the bullet stops.
+2. **Exit thickness check:**
+   - The bullet projects forward by `penetrationAmount` (in meters) and raycasts backward against the struck collider to find the exit point.
+   - If the exit point is found, the bullet resumes `0.001 m` past the exit; otherwise it steps `0.05 m` forward from impact.
+3. **Post-penetration penalties:**
+   - `penetrationAmount /= surface.speedReduction` — if `penetrationAmount < 0.01`, the bullet retires.
+   - `speed /= surface.speedReduction` (and velocity vector is divided by `speedReduction`).
+   - Velocity direction is randomly rotated by `Random.Range(0, surface.penetrationDeflection)` degrees around a random axis.
+   - Tracer is detached (`ReleaseTracer`).
+   - **HP damage (`BulletInstance.damage`) is NOT reduced by barrier penetration**—only gore damage (via speed loss) and subsequent penetration depth are reduced.
+- **Layer mask & foliage/trees:** `GameManager.clientLayerMask = 0x1011` (Layers `0 Default`, `4 Water`, `12 Hitbox`; `nonClientLayerMask = 0x1051` adds `6 LocalPlayer`). Bullets ignore Layer `10 BotVisionBlocker` and non-collider grass/bushes, but **Terrain tree trunk `CapsuleCollider`s** (e.g., `Pine 004–007`, `r = 0.20–0.35 m` before scaling) and static tree/branch/fence props sit on Layer `0`. Grazing one triggers `3°–13.13°` random deflection and detaches the tracer (`ReleaseTracer`). Because bullets spawn from the physical muzzle with height-over-bore, tight peeks past trunks or fences can clip a Layer `0` collider even with a clear sight picture.
+
+### Ricochet Rules (`BulletInstance.Richochet`)
+
+- Requires `speed >= 100`, `ricochetCount < maxRicochets` (3), and `minRicochetAngle <= angle <= 90°` (where `angle` is `Vector3.Angle(-dir, normal)`).
+- Effective chance: `bullet.ricochetChance × surface.ricochetMultiplier × 0.5^(ricochetCount)` (rolled against `0..100`).
+- On ricochet:
+  - `speed *= angle / 270`
+  - `penetrationAmount *= angle / 270`
+  - `damage = RoundToInt(damage × angle / 270)` (at most 1/3 damage at 90°).
+
+---
+
+## 5. Caliber & Extracted Per-Load `Bullet` Stats
+
+### What `Caliber` Actually Controls
+`AttachmentSystem.Weapons.Caliber` is used only for:
+1. Magazine / barrel chambering compatibility (`WeaponAttachmentRoot.get_CurrentCaliber`).
+2. Recoil/camera kick multiplier via `Calibers.Kick(caliber)`:
+   - `4.6x30`: 0.5 | `9x19`: 0.75 | `5.45x39` / `.45 ACP`: 0.9 | `5.56x45`: 1.0 | `.300 BLK`: 1.1 | `6mm ARC`: 1.2 | `7.62x39`: 1.25 | `6.8x51` / `7.62x51`: 1.6 | `7.62x54R`: 1.7 | `8.6 BLK`: 1.8 | `12ga` / `40mm`: 2.0 | `.338 Lapua` / `.338 Norma`: 2.2 | `.50 BMG`: 12.0.
+
+All actual ballistic and damage values live on the `Bullet` prefabs in `sharedassets0.assets` and `sharedassets1.assets` (not stripped from the build):
+
+| Bullet Prefab | Speed (m/s) | Drag | BC | Damage | ArmPen | ArmDmg | Blunt | PenAmt (m) | FragCh / Max | GoreDmg (HS×) | RagSc | Bleed% / Hvy% / Dmg | Frac% |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|---|---:|
+| **4.6x30mm FMJ** | 680 | G1 | 0.180 | 55 | 2.80 | 10 | 0.11 | 0.35 | 0.15 / 0.20 | 6 (2×) | 0.8 | 48 / 2 / 1 | 13 |
+| **4.6x30mm AP-SX** | 680 | G1 | 0.175 | 42 | 3.26 | 14 | 0.07 | 0.50 | 0.15 / 0.30 | 4 (2×) | 0.8 | 37 / 2 / 0.5 | 9 |
+| **9x19 HST HP** | 365 | G1 | 0.140 | 145 | 1.18 | 0.5 | 0.01 | 0.50 | 0.12 / 0.00 | 8 (2×) | 0.5 | 92 / 10 / 6 | 45 |
+| **9x19 FMJ** | 410 | G1 | 0.140 | 95 | 1.70 | 1 | 0.05 | 0.30 | 0.90 / 0.00 | 6 (2×) | 0.5 | 84 / 10 / 4 | 35 |
+| **9x19 FMJ Red Tracer** | 410 | G1 | 0.130 | 95 | 1.70 | 1 | 0.05 | 0.30 | 0.90 / 0.00 | 6 (2×) | 0.5 | 81 / 10 / 4 | 36 |
+| **9x19 AP** | 392 | G1 | 0.120 | 72 | 2.45 | 8 | 0.50 | 0.40 | 0.10 / 0.30 | 4 (2×) | 0.5 | 73 / 10 / 3 | 15 |
+| **.45 ACP HP** | 253 | G1 | 0.170 | 170 | 1.20 | 7 | 0.02 | 0.30 | 0.90 / 0.50 | 14 (2×) | 1.0 | 94 / 25 / 8 | 55 |
+| **.45 ACP FMJ** | 292 | G1 | 0.195 | 132 | 2.01 | 12 | 0.02 | 0.40 | 0.90 / 0.50 | 10 (2×) | 1.0 | 94 / 10 / 7 | 75 |
+| **.45 ACP FMJ Tracer** | 292 | G1 | 0.180 | 132 | 2.01 | 12 | 0.02 | 0.40 | 0.90 / 0.50 | 10 (2×) | 1.0 | 91 / 13 / 7 | 75 |
+| **.45 ACP VBR AP** | 299 | G1 | 0.150 | 105 | 2.52 | 12 | 0.02 | 0.45 | 0.90 / 0.50 | 8 (2×) | 1.0 | 84 / 10 / 5.5 | 60 |
+| **5.45x39 T** *(also BS/BT/HP)* | 860 | G7 | 0.150 | 83 | 2.51 | 5 | 0.08 | 0.40 | 0.15 / 0.20 | 13 (2×) | 1.0 | 83 / 10 / 3 | 37 |
+| **5.45x39 PS** | 890 | G7 | 0.168 | 75 | 2.80 | 14 | 0.20 | 0.45 | 0.15 / 0.30 | 16 (2×) | 1.0 | 80 / 10 / 2 | 33 |
+| **5.56x45 77gr OTM MK262** | 838 | G7 | 0.190 | 139 | 2.35 | 3 | 0.08 | 0.50 | 0.20 / 0.25 | 26 (2.5×) | 1.0 | 83 / 10 / 3 | 34 |
+| **5.56x45 M856 Tracer** | 870 | G7 | 0.140 | 92 | 2.35 | 6 | 0.12 | 0.50 | 0.15 / 0.00 | 15 (2×) | 1.0 | 79 / 10 / 3 | 21 |
+| **5.56x45 M855** | 922 | G7 | 0.151 | 95 | 2.60 | 8 | 0.20 | 0.50 | 0.15 / 0.00 | 19 (2×) | 1.0 | 77 / 10 / 3 | 18 |
+| **5.56x45 M856A1 Tracer** | 940 | G7 | 0.140 | 87 | 3.10 | 12 | 0.22 | 0.50 | 0.15 / 0.00 | 16 (2×) | 1.0 | 76 / 10 / 3 | 18 |
+| **5.56x45 M855A1** | 980 | G7 | 0.151 | 84 | 3.55 | 14 | 0.25 | 0.50 | 0.15 / 0.00 | 14 (2×) | 1.0 | 75 / 10 / 3 | 16 |
+| **5.56x45 M995** | 1030 | G7 | 0.135 | 62 | 3.90 | 38 | 0.40 | 0.75 | 0.05 / 0.00 | 6 (2×) | 1.0 | 73 / 10 / 3 | 15 |
+| **.300 BLK (7.62x35) HP** | 662 | G1 | 0.290 | 167 | 2.60 | 2 | 0.06 | 0.50 | 0.50 / 0.50 | 48 (2×) | 1.1 | 94 / 25 / 5 | 47 |
+| **.300 BLK (7.62x35) AP** | 635 | G1 | 0.300 | 92 | 3.75 | 25 | 0.20 | 0.60 | 0.15 / 0.20 | 28 (2×) | 1.1 | 68 / 10 / 3 | 22 |
+| **6mm ARC 108gr ELD Match** | 838 | G7 | 0.270 | 136 | 3.10 | 20 | 0.60 | 1.20 | 0.15 / 0.00 | 38 (2.5×) | 1.2 | 76 / 9 / 4 | 22 |
+| **6.8x51mm Copper** | 945 | G7 | 0.200 | 144 | 3.35 | 36 | 0.65 | 1.20 | 0.15 / 0.00 | 36 (3×) | 1.2 | 82 / 10 / 4 | 22 |
+| **6.8x51mm Copper Tracer** | 945 | G7 | 0.190 | 144 | 3.35 | 36 | 0.65 | 1.20 | 0.15 / 0.00 | 36 (3×) | 1.2 | 24 / 10 / 4 | 82 |
+| **7.62x39 PS** | 700 | G1 | 0.275 | 96 | 2.60 | 13 | 0.20 | 0.45 | 0.35 / 0.30 | 45 (2×) | 1.1 | 83 / 10 / 6 | 42 |
+| **7.62x39 BP** | 730 | G1 | 0.265 | 76 | 3.10 | 22 | 0.35 | 0.55 | 0.15 / 0.20 | 34 (2×) | 1.1 | 83 / 10 / 4 | 26 |
+| **7.62x51 M80** | 850 | G7 | 0.200 | 171 | 2.80 | 20 | 0.25 | 0.60 | 0.20 / 0.30 | 85 (2×) | 1.3 | 33 / 15 / 4 | 83 |
+| **7.62x51 M62 Tracer** | 838 | G7 | 0.185 | 165 | 3.00 | 20 | 0.25 | 0.60 | 0.20 / 0.30 | 85 (2×) | 1.3 | 88 / 10 / 4 | 38 |
+| **7.62x51 M993** | 850 | G7 | 0.180 | 147 | 4.10 | 31 | 0.30 | 1.00 | 0.15 / 0.30 | 64 (2×) | 1.3 | 83 / 10 / 4 | 33 |
+| **7.62x54R PS** | 875 | G7 | 0.200 | 177 | 3.20 | 20 | 0.25 | 0.75 | 0.30 / 0.40 | 95 (1.5×) | 1.3 | 82 / 10 / 4 | 49 |
+| **7.62x54R T-46M** | 800 | G7 | 0.185 | 147 | 2.77 | 15 | 0.25 | 0.75 | 0.30 / 0.40 | 95 (1.5×) | 1.3 | 86 / 25 / 6.5 | 56 |
+| **8.6 BLK 350gr HP** | 320 | G1 | 0.600 | 376 | 2.25 | 4 | 0.03 | 0.40 | 0.15 / 0.00 | 366 (2×) | 1.4 | 98 / 0 / 40 | 68 |
+| **8.6 BLK AP** | 730 | G1 | 0.450 | 176 | 3.85 | 14 | 0.20 | 0.60 | 0.15 / 0.00 | 82 (2×) | 1.4 | 95 / 10 / 7 | 55 |
+| **.338 Norma Magnum FMJ** | 810 | G7 | 0.360 | 299 | 3.70 | 33 | 0.40 | 0.50 | 0.15 / 0.00 | 340 (2×) | 1.6 | 93 / 10 / 12 | 53 |
+| **.338 Lapua ELD** | 846 | G7 | 0.397 | 315 | 3.10 | 35 | 0.43 | 1.00 | 0.25 / 0.50 | 364 (2×) | 1.6 | 91 / 10 / 12 | 82 |
+| **.338 Lapua AP** | 869 | G7 | 0.330 | 277 | 4.30 | 62 | 0.50 | 0.50 | 0.05 / 0.50 | 195 (2×) | 1.6 | 98 / 10 / 10 | 68 |
+| **12ga Buckshot (×8 BB)** | 405 | G1 | 0.040 | 66/pellet | 1.00 | 1 | 0.20 | 0.50 | 0.25 / 0.30 | 38 (2×) | 0.8 | 39 / 5 / 0.5 | 32 |
+| **12ga Flechette (×8)** | 320 | G1 | 0.075 | 74/dart | 2.10 | 14 | 0.10 | 0.50 | 0.25 / 0.30 | 36 (2×) | 1.0 | 46 / 11 / 1 | 36 |
+| **12ga AP Slug** | 275 | G1 | 0.120 | 210 | 3.25 | 45 | 0.50 | 0.50 | 0.30 / 0.30 | 320 (2×) | 1.6 | 97 / 35 / 7 | 66 |
+| **.50 BMG M2AP** | 865 | G7 | 0.331 | 411 | 5.00 | 183 | 0.75 | 1.50 | 0.02 / 0.17 | 600 (2×) | 2.2 | 98 / 57 / 55 | 83 |
+| **.50 BMG M20 API-T** | 888 | G7 | 0.331 | 388 | 5.00 | 197 | 0.75 | 1.75 | 0.02 / 0.17 | 650 (2×) | 2.4 | 98 / 64 / 55 | 83 |
+| **40x46mm M433E1 / M441** | 76 | G1 | 0.145 | 149 | 2.00 | 50 | 0.50 | 0.05 | 0.15 / 0.00 | 1500 (2×) | 2.0 | 99 / 0 / 22 | 15 |
+
+*(Notable quirks in the authored assets: `6.8x51mm Copper Tracer` and `7.62x51 M80` appear to have their `bleedChance` and `FractureChance` values swapped compared to their sibling loads.)*
+
+---
+
+## 6. Does Barrel Length Matter?
+
+**No — not for damage, muzzle velocity, penetration, or MOA.**
+
+Tracing every reference to `AttachmentSystem.Weapons.AttachmentBarrel` and `BarrelLength`:
+
+- `AttachmentBarrel.Resolve(weaponRoot)` has only **one** caller in the entire binary (`WeaponAttachmentBehaviors`, `0x180FC7128`), which uses `BarrelLength` (1 = Short, 2 = Medium, 3 = Long) exclusively for:
+  1. **Gunshot audio bank selection** (`WeaponSFX.SelectBank`).
+  2. **Fire rate** (`GunStats.TimeBetweenRounds = 60 / fireRate`) when `GunStats.changeFireRateWithBarrels` is enabled, selecting between `short_FireRate`, `medium_FireRate`, and `long_FireRate` (and their suppressed variants).
+- `AttachmentBarrel.ResolveChambering(weaponRoot)` is called only by `WeaponAttachmentRoot.get_CurrentCaliber()` to determine which caliber/cartridges the weapon can chamber.
+- Physical barrel length is also read by `WeaponCollision` and `PlayerMountSystem` for wall-collision pull-back and weapon resting/mounting geometry.
+- Neither `Weapon.SpawnProjectile`, `Bullet.SpawnBullet`, `BulletInstance.CopyStatsFrom`, nor `BulletInstance.StartBullet` reads `BarrelLength` or applies any velocity, damage, or penetration modifier from the barrel.
+
+---
+
+## 7. Explosives, Frag Grenades & Slap Charges
+
+OPERATOR uses three distinct explosive damage models depending on the munition:
+
+### A. Explosive Projectiles (`BulletInstance.ProcessExplosiveDamage`)
+
+Used by **40×46mm** grenades and **M72 LAW** rockets. Only detonates if flight time exceeds `minimumArmingTime`; otherwise it behaves as a kinetic slug (`ProcessBullet`).
+
+| Munition | Base Damage | `lethalRange` | `explosionRange` | `lethalHitCh` | `damageHitCh` | `minArmingTime` (≈ dist) | Wall Loss / Dist Inf / Terrain | Blast Gore |
+|---|---:|---:|---:|---:|---:|---:|---|---:|
+| **40×46mm M433E1 HEDP** | 149 | 4.0 m | 15.0 m | 80% *(eff. 90%)* | 50% | 0.26 s (≈ 19.8 m) | 0.25 / 0.50 / 0.10 | 1500 |
+| **40×46mm M441 HE** | 149 | 4.0 m | 12.0 m | 80% *(eff. 86%)* | 30% | 0.04 s (≈ 3.0 m) | 0.25 / 0.50 / 0.10 | 1500 |
+| **M72 LAW Anti-Tank** | 1500 | 5.0 m | 20.0 m | 50% *(eff. 90%)* | 80% | 0.08 s (≈ 11.6 m) | 0.25 / 0.50 / 0.10 | 2500 |
+
+For **each of the 7 body parts independently** (`Head`, `Chest`, `Stomach`, `LArm`, `RArm`, `LLeg`, `RLeg`):
+
+1. **Range check:** If `distance >= explosionRange` or `coverMultiplier <= 0`, that part takes `0`.
+2. **Distance falloff:**
+   - `t = clamp((distance - lethalRange) / (explosionRange - lethalRange), 0, 1)`
+   - Inside `lethalRange`, `t = 0` (100% of base damage). Outside, linear falloff `1 - t`.
+3. **Random variance:** `dmg = RoundToInt(baseDamage × (1 - t) × Random.Range(0.75, 1.25))`.
+4. **Head blast protection:** On `Head`, there is a **70% chance** to multiply `dmg` by `Random.Range(0.10, 0.30)`.
+5. **Cover attenuation (`ExplosionCoverQuery.GetMultiplier`):** `dmg = RoundToInt(dmg × coverMultiplier)`. Walls subtract `wallDamageLoss` (0.25) weighted by thickness and `wallDistanceInfluence` (0.50); terrain multiplies by `terrainDamageMultiplier` (0.10).
+6. **Per-part hit chance:**
+   - `distance <= lethalRange × 0.5`: **100% guaranteed hit**.
+   - `lethalRange × 0.5 < distance <= lethalRange`: rolls `lethalRangeHitChance`; if that fails, **falls through** to roll `damageRangeHitChance` too, so effective hit chance is `1 - (1 - lethalHitCh) × (1 - dmgHitCh)`.
+   - `lethalRange < distance < explosionRange`: rolls `damageRangeHitChance`.
+7. **Overflow applies normally**—so hits to `Stomach`, `Arms`, and `Legs` all overflow into `Chest`, making even partial-cover blasts lethal when multiple limbs are hit simultaneously.
+
+### B. Frag Grenades (`GrenadeExplosive` + `SimulatedShrapnel`)
+
+Frag grenades do **not** use a simple radial HP formula; they spawn physical high-velocity shrapnel rays (`SimulatedShrapnel`):
+
+- **Defaults (`GrenadeExplosive..ctor`):** `fragmentCount = 500`, `minSpeed = 400 m/s`, `maxSpeed = 1300 m/s`, `targetedFragmentSpread = 5°`, `fragmentGoreDamage = 20`, `blastGoreDamage = 600` within `blastGoreRadius = 3.0 m`.
+- **Per-fragment hit (`SimulatedShrapnel.ProcessHit`):**
+  - Deals **`Random.Range(45, 125)`** HP damage (**45–124**, mean **84.5**) to the struck body part (bypasses `BulletInstance` armor checks and goes straight to `Health.ProcessAIDamage` / `Health.TakeDamage`).
+  - **25% bleed chance** with `Random.Range(1, 25)` bleed damage.
+  - Applies `fragmentGoreDamage` scaled by `(impactSpeed / initialSpeed)^goreSpeedFalloff`.
+- Within `3 m`, `ApplyBlastGore` also applies `600` blast gore damage directly.
+
+### C. Breaching Slap Charge (`SlapChargeExplosive`)
+
+Directional shaped-charge blast cone (`SlapChargeExplosive..ctor` + `DamageLogic`):
+
+- **Cone geometry:** `maxRange = 6.0 m`, `halfAngle = 35°` forward from the blast face.
+- **Damage formula:** `baseDamage = 300`, scaled by `(1 - distance / maxRange)^1.5 × (1 - angle / halfAngle)^1.0`, applied across body parts in the cone (with reduced `0.1×` / `0.05×` / `0.005×` falloff bands for off-cone / rear / distance tiers).
+
+---
+
+## 8. Enemy Spawns & Max Armor by Level (`RaidManager` + `CerebusTargetPackage`)
+
+| Level # | Map / Scene | In-Game Location (Region) | Enemy Types Present | Max Armor Encountered |
+|---|---|---|---|---|
+| **L03** | Violence Of Action | Mykolaiv Oblast, Ukraine *(Eastern Europe)* | Russian Spetsnaz | Chest III+ (`3.5`), Helmet IIIA (`2.5`), Arms IIIA (`2.5`) |
+| **L04 / L05** | Suburb / Cleanhouse (Day / Night) | Connecticut, USA *(Continental US)* | Cold Insurgent 01, Cartel/Standard, Unarmored | Chest III (`3.0`) & IIA (`2.0`) |
+| **L09 / L10** | Darkwaters V2 (Day / Night) | Off Coast of Somalia *(Gulf of Aden #1)* | Unarmored | Unarmored |
+| **L14 / L15** | Georgia 1 (Day / Night) | Adjara Province, Georgia *(South Caucasus #1)* | Cold Insurgent 01/03, Cartel/Standard, Unarmored | Chest III (`3.0`) & IIIA (`2.5`) |
+| **L16 / L17** | Afghanistan V2 (Day / Night) | Kandahar Province, Afghanistan *(Middle East #1)* | Unarmored, Standard, Khalil HVT | Mostly Unarmored; Standard IIA (`2.0`); Khalil HVT IV (`4.0`) |
+| **L19 / L25** | Armenia (Day / Night) | Lori Province, Armenia *(South Caucasus #2)* | BOSTOK 01–03, Cold Insurgent 01/03, Unarmored | Chest III (`3.0`); BOSTOK HVT III+ (`3.5`) in catalog |
+| **L20 / L24** | Afghan Urban (Day / Night) | Kabul Streets, Afghanistan *(Middle East #2)* | Unarmored, Standard | Mostly Unarmored; Standard IIA (`2.0`) |
+| **L21 / L23** | Mexico Depot (Day / Night) | Sinaloa Highlands, Mexico *(Mexico #1)* | Cartel, Unarmored | Chest IIA (`2.0`) |
+| **L22 / L29** | Afghan Compounds (Day / Night) | Logar Province, Afghanistan *(Middle East #3)* | Unarmored, Standard | Mostly Unarmored; Standard IIA (`2.0`) |
+| **L26** | Afghan Base (COP Cobra) | COP Cobra, Afghanistan *(Middle East #5)* | Unarmored, Standard | Mostly Unarmored; Standard IIA (`2.0`) |
+| **L27 / L28** | Syria Compound (Day / Night) | Deir ez-Zor, Eastern Syria *(Middle East #4)* | Unarmored, Standard, ISIS 01 | Mostly Unarmored; Standard/ISIS IIA (`2.0`) |
+| **L30** | Ukraine Urban *(WIP)* | Donetsk, Ukraine *(Eastern Europe)* | BOSTOK 01–03, Standard, Unarmored | Chest III (`3.0`); FSB Alpha IV (`4.0`) in catalog |
+| **L32** | Mexico Clean House *(WIP)* | Northern Sonora, Mexico *(Mexico #2)* | Cartel, Unarmored | Chest IIA (`2.0`) |
+| **L33** | Jungle / Darien Gap *(WIP)* | Darien Gap, Colombia/Panama *(Central/South America)* | Cartel, Unarmored | Chest IIA (`2.0`) |
+| **L34** | Oil Tanker / Dark Manifest *(WIP)* | Strait of Hormuz, Iran *(Gulf of Aden #2)* | Unarmored | Unarmored |
+
+---
+
+## 9. Distance Falloff & Other Ballistic Factors (`BulletInstance.Travel`, `ProcessBullet`)
+
+Disassembly of `BulletInstance.Travel` and `BulletInstance.ProcessBullet` confirms:
+
+- **No HP damage falloff with distance or velocity:** `BulletInstance.damage` is never scaled by `speed / _initialSpeed` or travel distance. A round deals the exact same HP damage at 300 m as at 5 m.
+- **No armor penetration falloff with distance or velocity:** `BulletInstance.armourPenetration` is also never scaled by velocity or distance.
+- **What *does* change with distance / velocity:**
+  1. **Aerodynamic drag & gravity drop (`G1` / `G7` + `ballisticCoefficient`):** Reduces velocity and increases drop/flight time over range.
+  2. **Gore damage (`Gore.GetGoreDamage`):** The `speed / _initialSpeed` ratio (`[rsp+0x340]` in `ProcessBullet`) is passed **exclusively** to `Gore.GetGoreDamage` (affecting dismemberment/head-popping thresholds, not HP).
+  3. **Ricochet speed floor:** Ricochets require `speed >= 100 m/s`.
+  4. **Bullet lifetime (`bulletLifeTime`):** Bullets despawn once `_travelTime` exceeds their lifetime.
+  5. **MOA spread (`Weapon._MOA` + `Bullet.selfMOA`) & Height-Over-Bore:** Bullets spawn from the physical muzzle with `ADS_Zeroing` pitch and angular MOA cone spread, widening dispersion linearly with distance.
+  6. **Fragmentation:** On penetrating hits (never on armor stops), rolls `fragmentationChance` to add `Random.Range(0, maxFragmentationMultiplier) × damage` bonus HP damage.
+
+---
+
+## 10. Console Commands for Testing (Quantum Console)
+
+OPERATOR uses **Quantum Console**. Run `man <command>` in-game to inspect exact parameter types and overloads. Commands marked `[DEV]` require a developer/playtester SteamID (`DevConsole.HasDevAccess`).
+
+### Health & Player
+- `godmode` / `DemiGodmode` — Full invulnerability / cannot die while still taking damage (flags session as cheated).
+- `checkHealth` — Prints current per-body-part HP.
+- `TakeDamage <amount> <part>` — Applies damage directly to a body part (useful for testing limb overflow & bleeds).
+- `kill` — Kills the local player.
+- `ToggleFriendlyFire` — Toggles friendly fire (Host/Server).
+
+### AI & Bot Testing (Host/Server)
+- `AI_ToggleBrainAI` — Freezes/unfreezes bot AI brains (stationary targets).
+- `AI_ToggleEyes` — Blinds/unblinds bots so they don't shoot back.
+- `SetAIAgentsState` / `SetAIAnimationState` / `SetAIRagdollState` — Toggles bot movement, animations, or ragdolls.
+- `GetAICount` — Prints live bot count.
+- `SERVERONLY_CustomAISpawnList_RemoveAll` & `SERVERONLY_CustomAISpawnList_AddAI` — Clears/adds specific `BotArchetype`s to a custom spawn list.
+- `RespawnCustomAI` / `RespawnAI` — Spawns custom or standard level bots.
+- `DebugKillAll` / `DebugKillAllSpecific` / `DebugDestroyAllAi` — Clears bots.
+- `SetAIDifficulty` / `SetBotViewDistanceMultiplier` — Tunes bot difficulty / sight range.
+
+### Weapons, Gear & Ballistics Diagnostics
+- `ToggleGunDebugLogs` — Enables verbose gun/ballistics logging to `Player.log`.
+- `ToggleDebugLogs` / `ToggleDebugUI` — Toggles general debug logs and debug HUD.
+- `OpenPlayerLogFolder` — Opens the folder containing `Player.log`.
+- `SpawnWeapon` — Spawns a weapon (Host/Server).
+- `GetWeaponLoadout` / `SetWeaponLoadout` / `SetCharacterLoadout <id>` — Inspect or switch loadouts.
+- `character-modding` (alias `gear-bench`) — Opens character gear/armor customization.
+- `impact-fx-stats` / `impact-decals` / `impact-vfx` / `impact-sfx` — Bullet impact diagnostics.
+- `ISR_Add500Missiles` — Adds 500 ISR missiles (Host/Server).
+
+### Maps, Camera & Utilities
+- `DebugStartOperation` / `startOperation` / `RestartOperation` / `EndOperation` / `DebugStartExfil` — Launch/restart/end missions (Host/Server).
+- `ToggleRespawns` — Toggles player respawns (Host/Server).
+- `OpenAllDoors` / `CloseAllDoors` / `ResetAllDoors` — Door controls for breaching/slap-charge testing (Host/Server).
+- `ToggleFreeCamera` / `FreeCamera_SetSpeed` / `ToggleThirdPerson` / `ToggleHelmetCam` / `ToggleBodyCam` — Camera controls.
+- `all-scenes` / `active-scene` — Lists every scene name & build index in the build.
+- `enum-info <EnumType>` — Lists enum values (e.g. `enum-info BotArchetype` or `enum-info ArmourRating`).
+- `bind` / `unbind` / `display-bindings` — Bind console commands to hotkeys.
+
+---
+
+## 11. AI Difficulty Scaling (`BrainAI.SetDifficultyAndStats`, `GetDifficultyKillShotOffset`)
+
+**HP, armor ratings/durability, and weapon/bullet damage are NOT modified by difficulty.** `GameManager.AI_Difficulty` (`0`–`3`) is never read by `Health`, `Armour`, or `BulletInstance`. It only scales bot AI reaction time, aim speed, accuracy, and shot grouping:
+
+| `AI_Difficulty` | Reaction Time | Aim Speed (`AimSnap`) | `difficultyAccuracy` | Hit/Aim Cap | Kill-Shot Aim Offset (`X` / `Y`) | Extra Behavior |
+|---:|---|---|---|---|---|---|
+| **0** *(Lowest)* | `0.50 – 1.50 s` | `4.5 – 6.0` | `0.25` | `0.10` | `±0.35 m` / `-0.50..+0.25 m` *(up to `±2.0 m` at ≥10 m)* | Slowest reaction, wide misses |
+| **1** *(Medium)* | `0.30 – 0.60 s` | `6.0 – 8.0` | `0.50` | `0.10` | `±0.20 m` / `-0.155..+0.05 m` | Faster reaction, tighter grouping |
+| **2** *(Realistic)* | `0.19 – 0.35 s` | `MinAimSnap .. AimSnap` | `0.75` | `0.50` | `±0.05 m` / `-0.165..0.00 m` | Tight center-mass/head grouping |
+| **3** *(Tier 1)* | **`0.13 – 0.175 s`** | **`MinAimSnap .. 15.0`** | **`1.00`** | **`0.75`** | **`±0.05 m` / `-0.165..0.00 m`** | **2×** aim/tracking rate; disables miss/mercy flag |
+
+---
+
+## 12. Re-Extracting Data After a Game Update
+
+Reusable .NET 10 extraction tools (`MetaTool`, `GaTool`, `AssetScan`) are stored in `M:\Util\datamining\OPERATOR\` (see `M:\Util\datamining\OPERATOR\README.md`). When OPERATOR updates, re-verify the binary and Unity serialized assets using these exact targets (all in `OPERATOR_Data/` and `GameAssembly.dll`):
+
+### Binary & Metadata Targets
+- **Metadata:** `OPERATOR_Data/il2cpp_data/Metadata/global-metadata.dat` (IL2CPP v108 header: 12-byte `(offset, size, count)` triples starting at byte `8`; custom attributes in section `25` `attributeData` + section `26` `attributeDataRange`).
+- **Native code:** `GameAssembly.dll` (match `Assembly-CSharp` `CodeGenModule` method pointer table against `global-metadata.dat` method tokens).
+- **Key methods to diff/disassemble:**
+  - `Health.ProcessCrossDamage`, `Health.ApplyDamage`, `Health.ProcessAIDamage`
+  - `BulletInstance.ProcessBullet`, `BulletInstance.GetPenChance`, `BulletInstance.Richochet`, `BulletInstance.Travel`, `BulletInstance.ProcessExplosiveDamage`
+  - `SimulatedShrapnel.ProcessHit`, `GrenadeExplosive..ctor`, `SlapChargeExplosive..ctor`
+  - `AttachmentSystem.Characters.GearPlates..cctor`, `CharacterSettings.Equip`, `BotConfig.Apply`
+  - `AttachmentSystem.Weapons.AttachmentBarrel.Resolve`, `Calibers.Kick`
+  - `BrainAI.SetDifficultyAndStats`, `BrainAI.GetDifficultyKillShotOffset`
+  - Quantum Console commands: `QFSW.QC.CommandAttribute` & `DevCommandAttribute` on Assembly-CSharp tokens.
+
+### Unity Asset Targets (Unity v23 serialized files)
+- `OPERATOR_Data/globalgamemanagers` — `BuildSettings` (`classId 141`, scene list `level0..levelN`) and `TagManager` (`classId 78`, Unity layers).
+- `OPERATOR_Data/globalgamemanagers.assets` — `MonoScript` (`classId 115`) pathIds for `Bullet`, `SurfaceInformation`, `GearItem`, `BotConfig`, `BotCatalog`, `RaidManager`, `GameManager`, `CerebusTargetPackage`.
+- `OPERATOR_Data/sharedassets0.assets` & `sharedassets1.assets` — all `Bullet` prefabs, `SurfaceInformation` assets, player `GearItem` helmets, `BotCatalog` + `BotConfig` assets, `Health` prefabs (Bot & Player), `GameManager` layerMasks, and `CerebusTargetPackage` operation/location definitions.
+- `OPERATOR_Data/level3..levelN` — `RaidManager` per-level `standardBots` / `customBots` / `hvtBots` rosters.

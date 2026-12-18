@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OPERATOR — Interactive Damage &amp; Ballistics Guide</title>
+<style>
+  :root {
+    --bg: #0e1116;
+    --panel: #161b22;
+    --panel2: #1d242e;
+    --border: #2b3441;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #f0a500;
+    --accent2: #58a6ff;
+    --green: #3fb950;
+    --yellow: #d29922;
+    --orange: #db6d28;
+    --red: #f85149;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px; line-height: 1.45;
+  }
+  header {
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    padding: 14px 22px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  header h1 { margin: 0; font-size: 18px; letter-spacing: 0.4px; }
+  header h1 span { color: var(--accent); }
+  .subtitle { color: var(--muted); font-size: 12px; }
+  nav { display: flex; gap: 6px; flex-wrap: wrap; }
+  nav button {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    padding: 7px 14px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13px;
+  }
+  nav button.active { background: var(--accent); color: #0e1116; border-color: var(--accent); }
+  main { max-width: 1380px; margin: 0 auto; padding: 18px 20px 40px; }
+  .tab { display: none; }
+  .tab.active { display: block; }
+  .grid { display: grid; gap: 16px; }
+  .grid-2 { grid-template-columns: 360px 1fr; }
+  .grid-3 { grid-template-columns: repeat(3, 1fr); }
+  @media (max-width: 960px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 16px;
+  }
+  .card h2 { margin: 0 0 12px; font-size: 15px; color: var(--accent); text-transform: uppercase; letter-spacing: 0.6px; }
+  .card h3 { margin: 14px 0 8px; font-size: 13px; color: var(--accent2); text-transform: uppercase; letter-spacing: 0.4px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+  select, input[type="text"], input[type="number"] {
+    width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 5px; padding: 7px 9px; font-size: 13px;
+  }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .row > * { flex: 1; }
+  .btn-group { display: flex; gap: 4px; flex-wrap: wrap; }
+  .btn-group button {
+    flex: 1; background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    padding: 6px 8px; border-radius: 5px; cursor: pointer; font-size: 12px; font-weight: 600;
+  }
+  .btn-group button.active { background: var(--accent2); color: #0e1116; border-color: var(--accent2); }
+  .mono { font-family: var(--mono); }
+  .stat-pills { display: grid; grid-template-columns: repeat(auto-fill, minmax(115px, 1fr)); gap: 8px; margin-top: 10px; }
+  .pill {
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px;
+  }
+  .pill .k { font-size: 11px; color: var(--muted); }
+  .pill .v { font-size: 15px; font-weight: 700; font-family: var(--mono); margin-top: 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child, th.left, td.left { text-align: left; }
+  th { background: var(--panel2); color: var(--muted); font-weight: 600; position: sticky; top: 0; cursor: pointer; user-select: none; }
+  th:hover { color: var(--text); }
+  tr:hover td { background: rgba(88,166,255,0.06); }
+  .table-wrap { overflow-x: auto; max-height: 640px; border: 1px solid var(--border); border-radius: 6px; }
+  .badge {
+    display: inline-block; padding: 2px 7px; border-radius: 10px; font-family: var(--mono); font-weight: 700; font-size: 11.5px;
+  }
+  .stk-1 { background: rgba(63,185,80,0.2); color: var(--green); border: 1px solid var(--green); }
+  .stk-2 { background: rgba(210,153,34,0.2); color: var(--yellow); border: 1px solid var(--yellow); }
+  .stk-3 { background: rgba(219,109,40,0.2); color: var(--orange); border: 1px solid var(--orange); }
+  .stk-hi { background: rgba(248,81,73,0.2); color: var(--red); border: 1px solid var(--red); }
+  .bar-bg { width: 100%; height: 8px; background: #222933; border-radius: 4px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 4px; transition: width 0.15s; }
+  .note {
+    background: rgba(88,166,255,0.08); border-left: 3px solid var(--accent2);
+    padding: 8px 12px; border-radius: 4px; font-size: 12.5px; margin: 10px 0;
+  }
+  .warn {
+    background: rgba(240,165,0,0.09); border-left: 3px solid var(--accent);
+    padding: 8px 12px; border-radius: 4px; font-size: 12.5px; margin: 10px 0;
+  }
+  .body-layout { display: grid; grid-template-columns: 200px 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 720px) { .body-layout { grid-template-columns: 1fr; } }
+  .silhouette { text-align: center; background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 12px 8px; }
+  .silhouette svg { width: 170px; height: 310px; }
+  .zone-shape { stroke: #0e1116; stroke-width: 2; transition: fill 0.15s; cursor: pointer; }
+  .zone-label { fill: #0e1116; font-family: var(--mono); font-size: 11px; font-weight: 800; pointer-events: none; text-anchor: middle; }
+  .chk-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12.5px; cursor: pointer; }
+  .chk-row input { width: auto; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1><span>OPERATOR</span> — Ballistics, Armor &amp; Explosives Reference</h1>
+    <div class="subtitle">Reverse-engineered from GameAssembly.dll &amp; sharedassets0/1.assets • Barrel length has 0 effect on damage/velocity/pen</div>
+  </div>
+  <nav>
+    <button class="active" data-tab="calc">Hitzone &amp; STK Calculator</button>
+    <button data-tab="table">All Ammo Table</button>
+    <button data-tab="helmets">Armor &amp; Level Enemies</button>
+    <button data-tab="explosives">Explosives &amp; Breaching</button>
+    <button data-tab="mechanics">Mechanics &amp; Formulas</button>
+    <button data-tab="console">Console Commands</button>
+  </nav>
+</header>
+
+<main>
+  <!-- TAB 1: CALCULATOR -->
+  <section id="tab-calc" class="tab active">
+    <div class="grid grid-2">
+      <div class="card">
+        <h2>Scenario Setup</h2>
+
+        <label for="ammoSelect">Cartridge / Projectile</label>
+        <select id="ammoSelect"></select>
+
+        <h3>Level &amp; Enemy Preset</h3>
+        <label for="levelSelect">Map / Level</label>
+        <select id="levelSelect"></select>
+        <label for="enemySelect">Enemy / Target Preset</label>
+        <select id="enemySelect"></select>
+        <div id="enemyBadge" class="note" style="display:none; margin-top:6px;"></div>
+
+        <h3>Custom Target &amp; Armor Override</h3>
+        <label>Target Profile</label>
+        <div class="btn-group" id="targetBtns">
+          <button class="active" data-val="bot">Bot (Chest 65)</button>
+          <button data-val="player">Player (Chest 90)</button>
+        </div>
+
+        <label>Armor Plate (Chest / Stomach)</label>
+        <div class="btn-group" id="plateBtns">
+          <button class="active" data-val="none">None</button>
+          <button data-val="iiia">IIIA (2.5)</button>
+          <button data-val="iii">III (3.0)</button>
+          <button data-val="iiip">III+ (3.5)</button>
+          <button data-val="iv">IV (4.0)</button>
+        </div>
+
+        <label>Starting Plate Durability: <span id="durVal" class="mono">100%</span></label>
+        <input type="range" id="durSlider" min="0" max="100" value="100">
+
+        <label for="helmetSelect">Helmet (Head Armor)</label>
+        <select id="helmetSelect"></select>
+
+        <label>Starting Helmet Durability: <span id="hDurVal" class="mono">100%</span></label>
+        <input type="range" id="hDurSlider" min="0" max="100" value="100">
+
+        <label class="chk-row"><input type="checkbox" id="fragChk" checked> Include expected fragmentation bonus</label>
+
+        <h3>Barrier &amp; Ricochet</h3>
+        <label for="barrierSelect">Barrier Passed Through</label>
+        <select id="barrierSelect"></select>
+
+        <label class="chk-row"><input type="checkbox" id="ricChk"> Ricochet hit</label>
+        <div id="ricBox" style="display:none; margin-top:6px;">
+          <label>Ricochet Angle: <span id="ricVal" class="mono">60°</span> (damage × <span id="ricMultVal" class="mono">0.22</span>)</label>
+          <input type="range" id="ricSlider" min="45" max="90" value="60">
+        </div>
+
+        <div id="barrierNote" class="note" style="display:none;"></div>
+      </div>
+
+      <div class="grid" style="align-content:start;">
+        <div class="card">
+          <h2 id="ammoTitle">Selected Round</h2>
+          <div class="stat-pills" id="ammoStats"></div>
+        </div>
+
+        <div class="card">
+          <h2>Damage &amp; Expected Shots to Kill by Hitzone</h2>
+          <div class="body-layout">
+            <div class="silhouette">
+              <svg viewBox="0 0 180 330">
+                <!-- Head -->
+                <circle id="svg-head" class="zone-shape" cx="90" cy="34" r="24"/>
+                <text id="lbl-head" class="zone-label" x="90" y="38">1</text>
+                <!-- Chest -->
+                <rect id="svg-chest" class="zone-shape" x="56" y="64" width="68" height="62" rx="8"/>
+                <text id="lbl-chest" class="zone-label" x="90" y="99">1</text>
+                <!-- Stomach -->
+                <rect id="svg-stomach" class="zone-shape" x="60" y="130" width="60" height="44" rx="6"/>
+                <text id="lbl-stomach" class="zone-label" x="90" y="156">2</text>
+                <!-- Left Arm -->
+                <rect id="svg-larm" class="zone-shape" x="26" y="68" width="24" height="106" rx="10"/>
+                <text id="lbl-larm" class="zone-label" x="38" y="125">4</text>
+                <!-- Right Arm -->
+                <rect id="svg-rarm" class="zone-shape" x="130" y="68" width="24" height="106" rx="10"/>
+                <text id="lbl-rarm" class="zone-label" x="142" y="125">4</text>
+                <!-- Left Leg -->
+                <rect id="svg-lleg" class="zone-shape" x="58" y="180" width="28" height="134" rx="10"/>
+                <text id="lbl-lleg" class="zone-label" x="72" y="250">3</text>
+                <!-- Right Leg -->
+                <rect id="svg-rleg" class="zone-shape" x="94" y="180" width="28" height="134" rx="10"/>
+                <text id="lbl-rleg" class="zone-label" x="108" y="250">3</text>
+              </svg>
+              <div style="font-size:11px; color:var(--muted); margin-top:4px;">Numbers = Expected STK</div>
+            </div>
+
+            <div style="overflow-x:auto;">
+              <table>
+                <thead>
+                  <tr>
+                    <th class="left">Hitzone</th>
+                    <th>HP</th>
+                    <th>1st-Shot Pen%</th>
+                    <th>Pen Dmg</th>
+                    <th>Blunt Dmg</th>
+                    <th>Overflow → Chest</th>
+                    <th>Exp. STK</th>
+                    <th>Plate Break</th>
+                  </tr>
+                </thead>
+                <tbody id="hitzoneBody"></tbody>
+              </table>
+              <div id="stkFootnote" class="note" style="margin-top:10px;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: FULL AMMO TABLE -->
+  <section id="tab-table" class="tab">
+    <div class="card">
+      <h2>All Extracted Rounds — Sortable Comparison</h2>
+      <div class="row" style="margin-bottom:12px; flex-wrap:wrap;">
+        <input type="text" id="tableSearch" placeholder="Filter by ammo or caliber (e.g. 5.56, M993, 6.8, AP, HP)...">
+        <select id="tableCaliber" style="max-width:220px;"></select>
+        <select id="tableTarget" style="max-width:170px;">
+          <option value="bot">Target: Bot</option>
+          <option value="player">Target: Player</option>
+        </select>
+        <select id="tablePlate" style="max-width:190px;">
+          <option value="none">Armor: None</option>
+          <option value="iiia">Armor: Level IIIA (2.5)</option>
+          <option value="iii" selected>Armor: Level III (3.0)</option>
+          <option value="iiip">Armor: Level III+ (3.5)</option>
+          <option value="iv">Armor: Level IV (4.0)</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table id="ammoTable">
+          <thead>
+            <tr>
+              <th data-col="name">Round</th>
+              <th data-col="cal">Caliber</th>
+              <th data-col="spd">Speed</th>
+              <th data-col="dmg">Damage</th>
+              <th data-col="pen">ArmPen</th>
+              <th data-col="admg">ArmDmg</th>
+              <th data-col="blunt">Blunt×</th>
+              <th data-col="penAmt">Pen (m)</th>
+              <th data-col="stkChest">STK Chest</th>
+              <th data-col="stkHead">STK Head</th>
+              <th data-col="stkStom">STK Stom</th>
+              <th data-col="stkLeg">STK Leg</th>
+              <th data-col="gore">Gore</th>
+              <th data-col="bleed">Bleed%</th>
+            </tr>
+          </thead>
+          <tbody id="ammoTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2.5: HELMETS VS BODY ARMOR -->
+  <section id="tab-helmets" class="tab">
+    <div class="grid" style="gap:16px;">
+      <div class="card">
+        <h2>Are Helmets Treated the Same as Body Armor?</h2>
+        <div class="note">
+          <b>Same formula, very different stats and outcomes.</b> Both <code>CharacterSettings.helmet</code> and <code>CharacterSettings.bodyPlate</code> use the exact same <code>Armour</code> component and run through <code>BulletInstance.GetPenChance</code>. The differences come from where their stats are authored and how low Head HP (<code>35</code>, lethal at <code>&le; 1.0</code>) interacts with blunt trauma.
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="left">Aspect</th>
+                <th class="left">Body Armor (Vest Plates)</th>
+                <th class="left">Helmets (<code>GearItem</code>)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td class="left"><b>Stat Source</b></td><td class="left"><code>GearPlates.Plate</code> preset (IIIA, III, III+, IV)</td><td class="left">Per-helmet <code>GearItem</code> asset in <code>sharedassets1.assets</code></td></tr>
+              <tr><td class="left"><b>Max Rating</b></td><td class="left">Up to <b>Level IV (4.0)</b></td><td class="left">Caps at <b>Level IIIA (2.5)</b> — no rifle-rated player helmet</td></tr>
+              <tr><td class="left"><b>Blunt Multiplier</b></td><td class="left"><code>0.90</code> (IIIA) down to <code>0.75</code> (IV)</td><td class="left"><b><code>1.00</code> on every player helmet</b> (no extra blunt damping)</td></tr>
+              <tr><td class="left"><b>Durability &amp; Wear</b></td><td class="left"><code>80–140</code> dur, uniform <code>0.40</code> armor-damage mult</td><td class="left"><code>30–60</code> dur, model-specific <code>0.38–0.65</code> armor-damage mult</td></tr>
+              <tr><td class="left"><b>Blunt 1-Tap Risk</b></td><td class="left">Low (Chest has 65–90 HP)</td><td class="left"><b>High!</b> E.g. 9x19 AP (<code>72 dmg, 2.45 pen, 0.50 blunt</code>) is stopped by IIIA yet deals <b>36 blunt</b> to a 35 HP head = <b>1-tap kill through helmet</b></td></tr>
+              <tr><td class="left"><b>Hitbox Coverage</b></td><td class="left">Vest plate colliders</td><td class="left">Helmet collider only — exposed face/jaw hits unarmored Head directly</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Enemy Armor Profiles by Level (Extracted from RaidManager &amp; BotConfig)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="left">Level #</th>
+                <th class="left">Map / Scene</th>
+                <th class="left">In-Game Location (Region)</th>
+                <th class="left">Enemy Types Present</th>
+                <th class="left">Max Armor Encountered</th>
+              </tr>
+            </thead>
+            <tbody id="levelRosterBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>All Extracted Player Helmets vs. Vest Plates</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="left">Item</th>
+                <th class="left">Slot</th>
+                <th>Rating</th>
+                <th>Durability</th>
+                <th>Blunt×</th>
+                <th>ArmDmg×</th>
+                <th>Eff. Durability (Dur÷Mult)</th>
+                <th class="left">Notes</th>
+              </tr>
+            </thead>
+            <tbody id="helmetCompBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: EXPLOSIVES -->
+  <section id="tab-explosives" class="tab">
+    <div class="grid grid-2">
+      <div class="card">
+        <h2>Explosive Scenario</h2>
+        <label for="expSelect">Munition</label>
+        <select id="expSelect">
+          <option value="hedp">40×46mm M433E1 HEDP (149 dmg, 4m/15m)</option>
+          <option value="he">40×46mm M441 HE (149 dmg, 4m/12m)</option>
+          <option value="law">M72 LAW Anti-Tank (1500 dmg, 5m/20m)</option>
+          <option value="frag">Frag Grenade — SimulatedShrapnel (500 frags)</option>
+          <option value="slap">Breaching Slap Charge (300 dmg, 6m / 35° cone)</option>
+        </select>
+
+        <label>Target Profile</label>
+        <div class="btn-group" id="expTargetBtns">
+          <button class="active" data-val="bot">Bot</button>
+          <button data-val="player">Player</button>
+        </div>
+
+        <label>Distance from Detonation: <span id="expDistVal" class="mono">3.5 m</span></label>
+        <input type="range" id="expDist" min="0" max="22" step="0.5" value="3.5">
+
+        <div id="expCoverWrap">
+          <label>Cover Attenuation Multiplier: <span id="expCoverVal" class="mono">100%</span></label>
+          <input type="range" id="expCover" min="0" max="100" step="5" value="100">
+          <div class="btn-group" style="margin-top:6px;">
+            <button onclick="setCover(100)">Open (100%)</button>
+            <button onclick="setCover(75)">1 Wall (75%)</button>
+            <button onclick="setCover(40)">Heavy (40%)</button>
+            <button onclick="setCover(10)">Terrain (10%)</button>
+          </div>
+        </div>
+
+        <div id="expAngleWrap" style="display:none;">
+          <label>Off-Axis Cone Angle: <span id="expAngleVal" class="mono">10°</span> (max 35°)</label>
+          <input type="range" id="expAngle" min="0" max="45" step="1" value="10">
+        </div>
+
+        <div id="expFragWrap" style="display:none;">
+          <label>Estimated Shrapnel Hits on Target: <span id="expFragVal" class="mono">3</span></label>
+          <input type="range" id="expFragHits" min="1" max="12" step="1" value="3">
+          <div class="note">Each fragment deals <span class="mono">Random.Range(45, 125)</span> (mean 84.5) to a struck body part + 25% bleed chance, bypassing BulletInstance armor checks.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 id="expTitle">Explosive Breakdown</h2>
+        <div class="stat-pills" id="expStats"></div>
+        <div id="expNotes" class="warn"></div>
+        <h3>Per-Body-Part Blast Estimate</h3>
+        <table>
+          <thead>
+            <tr>
+              <th class="left">Body Part</th>
+              <th>HP</th>
+              <th>Hit Chance</th>
+              <th>Exp. Raw Dmg (if hit)</th>
+              <th>Note</th>
+            </tr>
+          </thead>
+          <tbody id="expBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: MECHANICS -->
+  <section id="tab-mechanics" class="tab">
+    <div class="grid grid-3">
+      <div class="card">
+        <h2>Limb Overflow (Cross-Damage)</h2>
+        <p>When a limb takes damage exceeding its remaining HP, the excess overflows <b>before</b> the limb is zeroed:</p>
+        <ul>
+          <li><b>Arms → Chest:</b> Bot <b>5%</b>, Player <b>15%</b></li>
+          <li><b>Legs → Stomach:</b> Bot <b>25%</b>, Player <b>60%</b> (also stops sprint)</li>
+          <li><b>Stomach → Chest:</b> Bot <b>85%</b>, Player <b>75%</b></li>
+        </ul>
+        <p>Because overflow calls <code>TakeDamage</code> recursively, blacked <b>Leg → Stomach → Chest</b> chains both multipliers: <b>21.25%</b> on Bots, <b>45%</b> on Players.</p>
+        <p><b>Lethality:</b> Direct/overflow hits kill at <code>HeadHP &lt;= 1.0</code> or <code>ChestHP &lt;= 0.0</code>. Bleeding kills when <code>TotalHP &lt;= 0</code>.</p>
+      </div>
+
+      <div class="card">
+        <h2>Armor Penetration Curve</h2>
+        <p>Let <code>d = durability / maxDurability</code>, <code>P = armourPenetration</code>, <code>R = rating</code>:</p>
+        <ul>
+          <li><code>P &gt;= R</code> or <code>d &lt;= 0</code> → <b>100% Pen</b>.</li>
+          <li><code>d &gt; 0.5</code> and <code>P &lt; R</code> → <b>0% Pen (always stops)</b>.</li>
+          <li><code>0.05 &lt; d &lt;= 0.5</code> &amp; <code>P &gt;= R - 0.5</code> → ramps linearly from <code>0..50%</code> up to <b>95%</b>.</li>
+          <li><code>P &lt; R - 0.5</code> → <b>0%</b> until <code>d &lt; 0.05</code>, then ramps <code>0 → 100%</code>.</li>
+        </ul>
+        <p><b>Blunt Damage:</b> Stopped rounds deal <code>Round(dmg × bullet.blunt × plate.blunt)</code>, zero fragmentation, and skip bleed rolls.</p>
+        <p><b>Durability Loss:</b> Every hit subtracts <code>bullet.armorDamage × plate.armourDamageMult</code> (all player plates use <code>0.40</code>).</p>
+      </div>
+
+      <div class="card">
+        <h2>Barriers, Falloff &amp; Barrels</h2>
+        <ul>
+          <li><b>No Distance Damage/Pen Falloff:</b> Disassembly of <code>BulletInstance.Travel</code> &amp; <code>ProcessBullet</code> confirms <code>speed / _initialSpeed</code> is <b>only</b> passed to <code>Gore.GetGoreDamage</code>. HP damage and <code>armourPenetration</code> do <b>not</b> decay with range or aerodynamic drag (G1/G7 drag only affects drop, flight time, gore, and the 100 m/s ricochet floor).</li>
+          <li><b>Barriers:</b> Pen chance is <code>100%</code> if <code>armourPen &gt;= penResistance</code>, else <code>(armourPen / penResistance)²</code>. Penetrating divides <code>speed</code> and <code>penetrationAmount</code> by <code>speedReduction</code> and deflects aim (3°–14°), but <b>does NOT reduce HP damage</b>.</li>
+          <li><b>Ricochet:</b> Requires <code>speed &gt;= 100</code> and <code>45°–90°</code> angle. Scales HP damage, speed, and pen depth by <code>angle / 270</code>.</li>
+          <li><b>Barrel Length:</b> <b>0 effect</b> on damage, muzzle velocity, pen, or MOA. Only changes gunshot audio bank, optional barrel fire rate, and wall collision / mount geometry.</li>
+          <li><b>Caliber:</b> Only controls chambering and recoil kick (<code>Calibers.Kick</code>).</li>
+          <li><b>Difficulty (0–3 / Realistic / Tier 1):</b> <b>0 effect</b> on HP, armor, or bullet damage. Only scales bot reaction time (<code>0.5–1.5s</code> down to <code>0.13–0.175s</code>), aim speed (up to <code>2×</code> on Tier 1), accuracy (<code>0.25 → 1.00</code>), and kill-shot grouping.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 5: CONSOLE COMMANDS -->
+  <section id="tab-console" class="tab">
+    <div class="card">
+      <h2>Quantum Console Testing Commands (Extracted from GameAssembly.dll)</h2>
+      <div class="note">
+        Use <code>man &lt;command&gt;</code> in-game to inspect exact parameter types and overloads. Commands marked <b>Host/Server</b> require hosting the session; commands marked <b>[DEV]</b> are gated behind <code>DevConsole.HasDevAccess</code> (developer/playtester SteamIDs).
+      </div>
+      <div class="filters">
+        <input type="text" id="cmdSearch" placeholder="Search commands (e.g. godmode, RespawnAI, Debug, Log)...">
+        <select id="cmdCat" style="width:220px;">
+          <option value="all">All Categories</option>
+          <option value="Health &amp; Player">Health &amp; Player</option>
+          <option value="AI &amp; Bots">AI &amp; Bots</option>
+          <option value="Weapons, Gear &amp; Logs">Weapons, Gear &amp; Logs</option>
+          <option value="Maps &amp; Operations">Maps &amp; Operations</option>
+          <option value="Camera &amp; World">Camera &amp; World</option>
+          <option value="Console Utilities">Console Utilities</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="left">Command</th>
+              <th class="left">Category</th>
+              <th class="left">Scope</th>
+              <th class="left">What It Does</th>
+            </tr>
+          </thead>
+          <tbody id="cmdBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const TARGETS = {
+  bot:    { name: 'Bot',    hp: { head:35, chest:65, stomach:50, arm:25, leg:60 }, cross: { arm:0.05, stomach:0.85, leg:0.25 } },
+  player: { name: 'Player', hp: { head:35, chest:90, stomach:85, arm:90, leg:65 }, cross: { arm:0.15, stomach:0.75, leg:0.60 } }
+};
+
+const PLATES = {
+  none: { name: 'None',       rating: 0.0, dur: 0,   blunt: 1.00, admgMult: 1.00 },
+  iiia: { name: 'Level IIIA', rating: 2.5, dur: 80,  blunt: 0.90, admgMult: 0.40 },
+  iii:  { name: 'Level III',  rating: 3.0, dur: 100, blunt: 0.85, admgMult: 0.40 },
+  iiip: { name: 'Level III+', rating: 3.5, dur: 120, blunt: 0.80, admgMult: 0.40 },
+  iv:   { name: 'Level IV',   rating: 4.0, dur: 140, blunt: 0.75, admgMult: 0.40 }
+};
+
+const HELMETS = [
+  { id:'none',    name:'None (Unarmored Head)',             rating:0.0, dur:0,  blunt:1.00, admgMult:1.00, note:'Exposed head' },
+  { id:'fast_mt', name:'Ops-Core FAST MT Super High Cut',   rating:2.5, dur:55, blunt:1.00, admgMult:0.38, note:'Best effective durability (144.7)' },
+  { id:'ihips',   name:'IHIPS US ARMY',                     rating:2.5, dur:55, blunt:1.00, admgMult:0.45, note:'2nd best durability (122.2)' },
+  { id:'fast_xp', name:'Ops-Core FAST XP Ballistic Helmet', rating:2.5, dur:60, blunt:1.00, admgMult:0.55, note:'Highest raw dur, faster wear (109.1)' },
+  { id:'airframe',name:'Crye Airframe',                     rating:2.5, dur:45, blunt:1.00, admgMult:0.60, note:'Mid-tier IIIA (75.0)' },
+  { id:'exfil',   name:'Team Wendy EXFIL',                  rating:2.5, dur:40, blunt:1.00, admgMult:0.55, note:'Mid-tier IIIA (72.7)' },
+  { id:'hhv',     name:'ATE HHV Ballistic Helmet',          rating:2.5, dur:30, blunt:1.00, admgMult:0.65, note:'Lowest IIIA durability (46.2)' },
+  { id:'mich',    name:'MICH Low Cut (LVL I quirk!)',       rating:1.0, dur:45, blunt:1.00, admgMult:0.60, note:'Authored as LVL_One (1.0) — penned by everything' },
+  { id:'bot_iiia',name:'Bot IIIA Armour (default blunt)',   rating:2.5, dur:25, blunt:0.15, admgMult:0.40, note:'Bot Armour prefab uses 0.15 blunt mult' }
+];
+
+// Exact BotConfig bone-by-bone armor presets extracted from sharedassets1.assets
+const A_NONE = { name:'None', rating:0, dur:0, blunt:1, admgMult:1 };
+const ENEMY_PRESETS = {
+  custom:        { name:'Custom (use controls below)', target:null },
+  unarmored:     { name:'Unarmored Insurgent / BOSTOK 01-02 / HVT', target:'bot', head:A_NONE, chest:A_NONE, stomach:A_NONE, arm:A_NONE, desc:'No armor on any bone (InsurgentAfghan 1–5, SuicideBomber, BOSTOK 01/02, ColdInsurgent02/04HVT, Cartel HVT, Isis HVT).' },
+  cartel:        { name:'Cartel 01–03 / Standard Bot', target:'bot', head:A_NONE, chest:{name:'IIA (2.0)',rating:2.0,dur:50,blunt:0.03,admgMult:0.4}, stomach:A_NONE, arm:A_NONE, desc:'Chest (spine_02/03): Level IIA (2.0), 50 dur, 0.03 blunt, 0.40 wear.' },
+  isis01:        { name:'ISIS 01', target:'bot', head:A_NONE, chest:{name:'IIA (2.0)',rating:2.0,dur:50,blunt:0.70,admgMult:0.7}, stomach:A_NONE, arm:A_NONE, desc:'Chest: Level IIA (2.0), 50 dur, 0.70 blunt (spine_02) / 0.03 blunt (spine_03).' },
+  cold03:        { name:'Cold Insurgent 03', target:'bot', head:A_NONE, chest:{name:'IIIA (2.5)',rating:2.5,dur:45,blunt:0.70,admgMult:1.0}, stomach:A_NONE, arm:A_NONE, desc:'Chest (spine_02): Level IIIA (2.5), 45 dur, 0.70 blunt, 1.00 wear.' },
+  cold01:        { name:'Cold Insurgent 01', target:'bot', head:A_NONE, chest:{name:'III (3.0)',rating:3.0,dur:45,blunt:0.70,admgMult:1.0}, stomach:A_NONE, arm:A_NONE, desc:'Chest (spine_02): Level III (3.0), 45 dur, 0.70 blunt, 1.00 wear.' },
+  bostok03:      { name:'BOSTOK 03', target:'bot', head:A_NONE, chest:{name:'III (3.0)',rating:3.0,dur:35,blunt:1.00,admgMult:1.0}, stomach:A_NONE, arm:A_NONE, desc:'Chest (spine_02/03): Level III (3.0), 35 dur, 1.00 blunt, 1.00 wear (breaks fast, takes full bullet blunt!).' },
+  bostok_cmd:    { name:'BOSTOK Commander HVT', target:'bot', head:A_NONE, chest:{name:'III+ (3.5)',rating:3.5,dur:35,blunt:0.50,admgMult:0.8}, stomach:A_NONE, arm:A_NONE, desc:'Chest (spine_02/03): Level III+ (3.5), 35 dur, 0.50 blunt, 0.80 wear; Neck: IIIA (2.5), 20 dur.' },
+  us_soldier:    { name:'US Soldier', target:'bot', head:A_NONE, chest:{name:'III+ (3.5)',rating:3.5,dur:50,blunt:0.03,admgMult:0.4}, stomach:A_NONE, arm:A_NONE, desc:'Chest (spine_02/03): Level III+ (3.5), 50 dur, 0.03 blunt, 0.40 wear.' },
+  spetsnaz:      { name:'Russian Spetsnaz', target:'bot', head:{name:'IIIA Helmet (2.5)',rating:2.5,dur:25,blunt:1.00,admgMult:1.0}, chest:{name:'III+ (3.5)',rating:3.5,dur:55,blunt:0.15,admgMult:0.4}, stomach:A_NONE, arm:{name:'IIIA Arms (2.5)',rating:2.5,dur:35,blunt:0.15,admgMult:0.4}, desc:'Helmet IIIA (25 dur, 1.0 blunt), Chest III+ (55 dur, 0.15 blunt), Arms IIIA (35 dur), Neck IIA (15 dur).' },
+  fsb_alpha:     { name:'Russian FSB Alpha Group', target:'bot', head:{name:'IIIA Helmet (2.5)',rating:2.5,dur:25,blunt:1.00,admgMult:1.0}, chest:{name:'IV (4.0)',rating:4.0,dur:35,blunt:0.15,admgMult:0.8}, stomach:A_NONE, arm:A_NONE, desc:'Helmet IIIA (25 dur, 1.0 blunt), Chest Level IV (4.0, 35 dur, 0.15 blunt, 0.80 wear).' },
+  khalil_hvt:    { name:'Khalil Rashid Khogiani HVT', target:'bot', head:A_NONE, chest:{name:'IV (4.0)',rating:4.0,dur:50,blunt:0.15,admgMult:0.4}, stomach:{name:'IV (4.0)',rating:4.0,dur:50,blunt:0.15,admgMult:0.4}, arm:A_NONE, desc:'Chest + Stomach (spine_01/02): Level IV (4.0), 50 dur, 0.15 blunt, 0.40 wear. Unarmored head.' }
+};
+
+const LEVELS = [
+  { id:'all',         lvl:'All',       name:'All Maps / Full Catalog',            loc:'All Regions',                                       enemies:['custom','unarmored','cartel','isis01','cold03','cold01','bostok03','bostok_cmd','us_soldier','spetsnaz','fsb_alpha','khalil_hvt'], maxArm:'Level IV (FSB Alpha / Khalil HVT)' },
+  { id:'voa',         lvl:'L03',       name:'Violence Of Action',                 loc:'Mykolaiv Oblast, Ukraine (Eastern Europe)',          enemies:['spetsnaz'], maxArm:'Chest III+ (3.5) + Helmet IIIA (2.5) + Arms IIIA' },
+  { id:'suburb',      lvl:'L04 / L05', name:'Suburb / Cleanhouse (Day / Night)',  loc:'Connecticut, USA (Continental US)',                  enemies:['cold01','cartel','unarmored'], maxArm:'Chest III (3.0) & IIA (2.0)' },
+  { id:'darkwaters',  lvl:'L09 / L10', name:'Darkwaters V2 (Day / Night)',        loc:'Off Coast of Somalia (Gulf of Aden #1)',             enemies:['unarmored'], maxArm:'Unarmored' },
+  { id:'georgia',     lvl:'L14 / L15', name:'Georgia 1 (Day / Night)',            loc:'Adjara Province, Georgia (South Caucasus #1)',       enemies:['cold01','cold03','cartel','unarmored'], maxArm:'Chest III (3.0) & IIIA (2.5)' },
+  { id:'afghan1',     lvl:'L16 / L17', name:'Afghanistan V2 (Day / Night)',       loc:'Kandahar Province, Afghanistan (Middle East #1)',    enemies:['unarmored','cartel','khalil_hvt'], maxArm:'Unarmored / Standard IIA; Khalil HVT IV' },
+  { id:'armenia',     lvl:'L19 / L25', name:'Armenia (Day / Night)',              loc:'Lori Province, Armenia (South Caucasus #2)',         enemies:['bostok03','cold01','cold03','unarmored','bostok_cmd'], maxArm:'Chest III (3.0) / HVT III+ (3.5)' },
+  { id:'afghan2',     lvl:'L20 / L24', name:'Afghan Urban (Day / Night)',         loc:'Kabul Streets, Afghanistan (Middle East #2)',        enemies:['unarmored','cartel'], maxArm:'Mostly Unarmored; Standard IIA (2.0)' },
+  { id:'mexico1',     lvl:'L21 / L23', name:'Mexico Depot (Day / Night)',         loc:'Sinaloa Highlands, Mexico (Mexico #1)',              enemies:['cartel','unarmored'], maxArm:'Chest IIA (2.0)' },
+  { id:'afghan3',     lvl:'L22 / L29', name:'Afghan Compounds (Day / Night)',     loc:'Logar Province, Afghanistan (Middle East #3)',       enemies:['unarmored','cartel'], maxArm:'Mostly Unarmored; Standard IIA (2.0)' },
+  { id:'afghan5',     lvl:'L26',       name:'Afghan Base (COP Cobra)',            loc:'COP Cobra, Afghanistan (Middle East #5)',            enemies:['unarmored','cartel'], maxArm:'Mostly Unarmored; Standard IIA (2.0)' },
+  { id:'syria',       lvl:'L27 / L28', name:'Syria Compound (Day / Night)',       loc:'Deir ez-Zor, Eastern Syria (Middle East #4)',        enemies:['unarmored','cartel','isis01'], maxArm:'Mostly Unarmored; Standard/ISIS IIA (2.0)' },
+  { id:'ukraine',     lvl:'L30',       name:'Ukraine Urban (WIP)',                loc:'Donetsk, Ukraine (Eastern Europe)',                  enemies:['bostok03','cartel','unarmored','bostok_cmd','fsb_alpha'], maxArm:'Chest III (3.0) (FSB IV in catalog)' },
+  { id:'mexico2',     lvl:'L32',       name:'Mexico Clean House (WIP)',           loc:'Northern Sonora, Mexico (Mexico #2)',                enemies:['cartel','unarmored'], maxArm:'Chest IIA (2.0)' },
+  { id:'jungle',      lvl:'L33',       name:'Jungle / Darien Gap (WIP)',          loc:'Darien Gap, Colombia/Panama (Central/South America)',enemies:['cartel','unarmored'], maxArm:'Chest IIA (2.0)' },
+  { id:'oiltanker',   lvl:'L34',       name:'Oil Tanker / Dark Manifest (WIP)',   loc:'Strait of Hormuz, Iran (Gulf of Aden #2)',           enemies:['unarmored'], maxArm:'Unarmored' }
+];
+
+const BARRIERS = [
+  { name: 'None (direct shot)', penRes: 0, spdRed: 1.0, defl: 0 },
+  { name: 'Paper',              penRes: 0.0, spdRed: 1.00, defl: 0.0 },
+  { name: 'Carpet',             penRes: 0.2, spdRed: 1.05, defl: 0.3 },
+  { name: 'Glass',              penRes: 0.5, spdRed: 1.10, defl: 0.5 },
+  { name: 'Wood',               penRes: 0.5, spdRed: 1.10, defl: 5.0 },
+  { name: 'Metal',              penRes: 0.5, spdRed: 1.10, defl: 5.0 },
+  { name: 'Default Surface',    penRes: 0.5, spdRed: 1.50, defl: 3.0 },
+  { name: 'Flesh (overpen)',    penRes: 0.5, spdRed: 2.00, defl: 1.0 },
+  { name: 'Brick',              penRes: 0.5, spdRed: 3.00, defl: 12.0 },
+  { name: 'Concrete',           penRes: 0.8, spdRed: 3.50, defl: 14.17 },
+  { name: 'Dirt',               penRes: 3.0, spdRed: 4.00, defl: 13.13 }
+];
+
+const AMMO = [
+  // 4.6x30
+  { cal:'4.6x30', name:'4.6x30mm FMJ / HP', spd:680, drag:'G1', bc:0.18, dmg:55, pen:2.80, admg:10, blunt:0.11, penAmt:0.35, fragCh:0.15, fragMx:0.20, gore:6, goreHs:2, bleed:48, hvy:2, bldDmg:1, frac:13, pellets:1 },
+  { cal:'4.6x30', name:'4.6x30mm AP-SX', spd:680, drag:'G1', bc:0.175, dmg:42, pen:3.26, admg:14, blunt:0.07, penAmt:0.50, fragCh:0.15, fragMx:0.30, gore:4, goreHs:2, bleed:37, hvy:2, bldDmg:0.5, frac:9, pellets:1 },
+  // 9x19
+  { cal:'9x19', name:'9x19 HST HP', spd:365, drag:'G1', bc:0.14, dmg:145, pen:1.18, admg:0.5, blunt:0.01, penAmt:0.50, fragCh:0.12, fragMx:0, gore:8, goreHs:2, bleed:92, hvy:10, bldDmg:6, frac:45, pellets:1 },
+  { cal:'9x19', name:'9x19 FMJ', spd:410, drag:'G1', bc:0.14, dmg:95, pen:1.70, admg:1, blunt:0.05, penAmt:0.30, fragCh:0.90, fragMx:0, gore:6, goreHs:2, bleed:84, hvy:10, bldDmg:4, frac:35, pellets:1 },
+  { cal:'9x19', name:'9x19 FMJ Red Tracer', spd:410, drag:'G1', bc:0.13, dmg:95, pen:1.70, admg:1, blunt:0.05, penAmt:0.30, fragCh:0.90, fragMx:0, gore:6, goreHs:2, bleed:81, hvy:10, bldDmg:4, frac:36, pellets:1 },
+  { cal:'9x19', name:'9x19 AP', spd:392, drag:'G1', bc:0.12, dmg:72, pen:2.45, admg:8, blunt:0.50, penAmt:0.40, fragCh:0.10, fragMx:0.30, gore:4, goreHs:2, bleed:73, hvy:10, bldDmg:3, frac:15, pellets:1 },
+  // .45 ACP
+  { cal:'.45 ACP', name:'.45 ACP HP', spd:253, drag:'G1', bc:0.17, dmg:170, pen:1.20, admg:7, blunt:0.02, penAmt:0.30, fragCh:0.90, fragMx:0.50, gore:14, goreHs:2, bleed:94, hvy:25, bldDmg:8, frac:55, pellets:1 },
+  { cal:'.45 ACP', name:'.45 ACP FMJ', spd:292, drag:'G1', bc:0.195, dmg:132, pen:2.01, admg:12, blunt:0.02, penAmt:0.40, fragCh:0.90, fragMx:0.50, gore:10, goreHs:2, bleed:94, hvy:10, bldDmg:7, frac:75, pellets:1 },
+  { cal:'.45 ACP', name:'.45 ACP FMJ Tracer', spd:292, drag:'G1', bc:0.18, dmg:132, pen:2.01, admg:12, blunt:0.02, penAmt:0.40, fragCh:0.90, fragMx:0.50, gore:10, goreHs:2, bleed:91, hvy:13, bldDmg:7, frac:75, pellets:1 },
+  { cal:'.45 ACP', name:'.45 ACP VBR AP', spd:299, drag:'G1', bc:0.15, dmg:105, pen:2.52, admg:12, blunt:0.02, penAmt:0.45, fragCh:0.90, fragMx:0.50, gore:8, goreHs:2, bleed:84, hvy:10, bldDmg:5.5, frac:60, pellets:1 },
+  // 5.45x39
+  { cal:'5.45x39', name:'5.45x39 T / BS / BT / HP', spd:860, drag:'G7', bc:0.15, dmg:83, pen:2.51, admg:5, blunt:0.08, penAmt:0.40, fragCh:0.15, fragMx:0.20, gore:13, goreHs:2, bleed:83, hvy:10, bldDmg:3, frac:37, pellets:1 },
+  { cal:'5.45x39', name:'5.45x39 PS', spd:890, drag:'G7', bc:0.168, dmg:75, pen:2.80, admg:14, blunt:0.20, penAmt:0.45, fragCh:0.15, fragMx:0.30, gore:16, goreHs:2, bleed:80, hvy:10, bldDmg:2, frac:33, pellets:1 },
+  // 5.56x45
+  { cal:'5.56x45', name:'5.56x45 77gr OTM MK262', spd:838, drag:'G7', bc:0.19, dmg:139, pen:2.35, admg:3, blunt:0.08, penAmt:0.50, fragCh:0.20, fragMx:0.25, gore:26, goreHs:2.5, bleed:83, hvy:10, bldDmg:3, frac:34, pellets:1 },
+  { cal:'5.56x45', name:'5.56x45 M856 Tracer', spd:870, drag:'G7', bc:0.14, dmg:92, pen:2.35, admg:6, blunt:0.12, penAmt:0.50, fragCh:0.15, fragMx:0, gore:15, goreHs:2, bleed:79, hvy:10, bldDmg:3, frac:21, pellets:1 },
+  { cal:'5.56x45', name:'5.56x45 M855', spd:922, drag:'G7', bc:0.151, dmg:95, pen:2.60, admg:8, blunt:0.20, penAmt:0.50, fragCh:0.15, fragMx:0, gore:19, goreHs:2, bleed:77, hvy:10, bldDmg:3, frac:18, pellets:1 },
+  { cal:'5.56x45', name:'5.56x45 M856A1 Tracer', spd:940, drag:'G7', bc:0.14, dmg:87, pen:3.10, admg:12, blunt:0.22, penAmt:0.50, fragCh:0.15, fragMx:0, gore:16, goreHs:2, bleed:76, hvy:10, bldDmg:3, frac:18, pellets:1 },
+  { cal:'5.56x45', name:'5.56x45 M855A1', spd:980, drag:'G7', bc:0.151, dmg:84, pen:3.55, admg:14, blunt:0.25, penAmt:0.50, fragCh:0.15, fragMx:0, gore:14, goreHs:2, bleed:75, hvy:10, bldDmg:3, frac:16, pellets:1 },
+  { cal:'5.56x45', name:'5.56x45 M995', spd:1030, drag:'G7', bc:0.135, dmg:62, pen:3.90, admg:38, blunt:0.40, penAmt:0.75, fragCh:0.05, fragMx:0, gore:6, goreHs:2, bleed:73, hvy:10, bldDmg:3, frac:15, pellets:1 },
+  // .300 BLK
+  { cal:'.300 BLK', name:'.300 BLK HP', spd:662, drag:'G1', bc:0.29, dmg:167, pen:2.60, admg:2, blunt:0.06, penAmt:0.50, fragCh:0.50, fragMx:0.50, gore:48, goreHs:2, bleed:94, hvy:25, bldDmg:5, frac:47, pellets:1 },
+  { cal:'.300 BLK', name:'.300 BLK AP', spd:635, drag:'G1', bc:0.30, dmg:92, pen:3.75, admg:25, blunt:0.20, penAmt:0.60, fragCh:0.15, fragMx:0.20, gore:28, goreHs:2, bleed:68, hvy:10, bldDmg:3, frac:22, pellets:1 },
+  // 6mm ARC
+  { cal:'6mm ARC', name:'6mm ARC 108gr ELD Match', spd:838, drag:'G7', bc:0.27, dmg:136, pen:3.10, admg:20, blunt:0.60, penAmt:1.20, fragCh:0.15, fragMx:0, gore:38, goreHs:2.5, bleed:76, hvy:9, bldDmg:4, frac:22, pellets:1 },
+  // 6.8x51
+  { cal:'6.8x51', name:'6.8x51mm Hybrid Copper', spd:945, drag:'G7', bc:0.20, dmg:144, pen:3.35, admg:36, blunt:0.65, penAmt:1.20, fragCh:0.15, fragMx:0, gore:36, goreHs:3, bleed:82, hvy:10, bldDmg:4, frac:22, pellets:1 },
+  { cal:'6.8x51', name:'6.8x51mm Hybrid Tracer', spd:945, drag:'G7', bc:0.19, dmg:144, pen:3.35, admg:36, blunt:0.65, penAmt:1.20, fragCh:0.15, fragMx:0, gore:36, goreHs:3, bleed:24, hvy:10, bldDmg:4, frac:82, pellets:1 },
+  // 7.62x39
+  { cal:'7.62x39', name:'7.62x39 PS', spd:700, drag:'G1', bc:0.275, dmg:96, pen:2.60, admg:13, blunt:0.20, penAmt:0.45, fragCh:0.35, fragMx:0.30, gore:45, goreHs:2, bleed:83, hvy:10, bldDmg:6, frac:42, pellets:1 },
+  { cal:'7.62x39', name:'7.62x39 BP', spd:730, drag:'G1', bc:0.265, dmg:76, pen:3.10, admg:22, blunt:0.35, penAmt:0.55, fragCh:0.15, fragMx:0.20, gore:34, goreHs:2, bleed:83, hvy:10, bldDmg:4, frac:26, pellets:1 },
+  // 7.62x51
+  { cal:'7.62x51', name:'7.62x51 M80', spd:850, drag:'G7', bc:0.20, dmg:171, pen:2.80, admg:20, blunt:0.25, penAmt:0.60, fragCh:0.20, fragMx:0.30, gore:85, goreHs:2, bleed:33, hvy:15, bldDmg:4, frac:83, pellets:1 },
+  { cal:'7.62x51', name:'7.62x51 M62 Tracer', spd:838, drag:'G7', bc:0.185, dmg:165, pen:3.00, admg:20, blunt:0.25, penAmt:0.60, fragCh:0.20, fragMx:0.30, gore:85, goreHs:2, bleed:88, hvy:10, bldDmg:4, frac:38, pellets:1 },
+  { cal:'7.62x51', name:'7.62x51 M993', spd:850, drag:'G7', bc:0.18, dmg:147, pen:4.10, admg:31, blunt:0.30, penAmt:1.00, fragCh:0.15, fragMx:0.30, gore:64, goreHs:2, bleed:83, hvy:10, bldDmg:4, frac:33, pellets:1 },
+  // 7.62x54R
+  { cal:'7.62x54R', name:'7.62x54R PS', spd:875, drag:'G7', bc:0.20, dmg:177, pen:3.20, admg:20, blunt:0.25, penAmt:0.75, fragCh:0.30, fragMx:0.40, gore:95, goreHs:1.5, bleed:82, hvy:10, bldDmg:4, frac:49, pellets:1 },
+  { cal:'7.62x54R', name:'7.62x54R T-46M', spd:800, drag:'G7', bc:0.185, dmg:147, pen:2.77, admg:15, blunt:0.25, penAmt:0.75, fragCh:0.30, fragMx:0.40, gore:95, goreHs:1.5, bleed:86, hvy:25, bldDmg:6.5, frac:56, pellets:1 },
+  // 8.6 BLK
+  { cal:'8.6 BLK', name:'8.6 BLK 350gr HP', spd:320, drag:'G1', bc:0.60, dmg:376, pen:2.25, admg:4, blunt:0.03, penAmt:0.40, fragCh:0.15, fragMx:0, gore:366, goreHs:2, bleed:98, hvy:0, bldDmg:40, frac:68, pellets:1 },
+  { cal:'8.6 BLK', name:'8.6 BLK AP', spd:730, drag:'G1', bc:0.45, dmg:176, pen:3.85, admg:14, blunt:0.20, penAmt:0.60, fragCh:0.15, fragMx:0, gore:82, goreHs:2, bleed:95, hvy:10, bldDmg:7, frac:55, pellets:1 },
+  // .338
+  { cal:'.338', name:'.338 Norma Magnum FMJ', spd:810, drag:'G7', bc:0.36, dmg:299, pen:3.70, admg:33, blunt:0.40, penAmt:0.50, fragCh:0.15, fragMx:0, gore:340, goreHs:2, bleed:93, hvy:10, bldDmg:12, frac:53, pellets:1 },
+  { cal:'.338', name:'.338 Lapua ELD Precision', spd:846, drag:'G7', bc:0.397, dmg:315, pen:3.10, admg:35, blunt:0.43, penAmt:1.00, fragCh:0.25, fragMx:0.50, gore:364, goreHs:2, bleed:91, hvy:10, bldDmg:12, frac:82, pellets:1 },
+  { cal:'.338', name:'.338 Lapua AP', spd:869, drag:'G7', bc:0.33, dmg:277, pen:4.30, admg:62, blunt:0.50, penAmt:0.50, fragCh:0.05, fragMx:0.50, gore:195, goreHs:2, bleed:98, hvy:10, bldDmg:10, frac:68, pellets:1 },
+  // 12 Gauge
+  { cal:'12 Gauge', name:'12ga Buckshot (per pellet, ×8)', spd:405, drag:'G1', bc:0.04, dmg:66, pen:1.00, admg:1, blunt:0.20, penAmt:0.50, fragCh:0.25, fragMx:0.30, gore:38, goreHs:2, bleed:39, hvy:5, bldDmg:0.5, frac:32, pellets:8 },
+  { cal:'12 Gauge', name:'12ga Flechette (per dart, ×8)', spd:320, drag:'G1', bc:0.075, dmg:74, pen:2.10, admg:14, blunt:0.10, penAmt:0.50, fragCh:0.25, fragMx:0.30, gore:36, goreHs:2, bleed:46, hvy:11, bldDmg:1, frac:36, pellets:8 },
+  { cal:'12 Gauge', name:'12ga AP Slug', spd:275, drag:'G1', bc:0.12, dmg:210, pen:3.25, admg:45, blunt:0.50, penAmt:0.50, fragCh:0.30, fragMx:0.30, gore:320, goreHs:2, bleed:97, hvy:35, bldDmg:7, frac:66, pellets:1 },
+  // .50 BMG
+  { cal:'.50 BMG', name:'.50 BMG M2AP', spd:865, drag:'G7', bc:0.331, dmg:411, pen:5.00, admg:183, blunt:0.75, penAmt:1.50, fragCh:0.02, fragMx:0.17, gore:600, goreHs:2, bleed:98, hvy:57, bldDmg:55, frac:83, pellets:1 },
+  { cal:'.50 BMG', name:'.50 BMG M20 API-T', spd:888, drag:'G7', bc:0.331, dmg:388, pen:5.00, admg:197, blunt:0.75, penAmt:1.75, fragCh:0.02, fragMx:0.17, gore:650, goreHs:2, bleed:98, hvy:64, bldDmg:55, frac:83, pellets:1 },
+  // 40mm direct impact (unarmed)
+  { cal:'40mm', name:'40x46mm HEDP/HE (unarmed slug)', spd:76, drag:'G1', bc:0.145, dmg:149, pen:2.00, admg:50, blunt:0.50, penAmt:0.05, fragCh:0.15, fragMx:0, gore:1500, goreHs:2, bleed:99, hvy:0, bldDmg:22, frac:15, pellets:1 }
+];
+
+const EXPLOSIVES = {
+  hedp: { name:'40×46mm M433E1 HEDP', type:'radial', dmg:149, lethal:4, max:15, lHit:0.80, dHit:0.50, minArm:'0.26s (~19.8m)', gore:1500 },
+  he:   { name:'40×46mm M441 HE',     type:'radial', dmg:149, lethal:4, max:12, lHit:0.80, dHit:0.30, minArm:'0.04s (~3.0m)',  gore:1500 },
+  law:  { name:'M72 LAW Anti-Tank',   type:'radial', dmg:1500, lethal:5, max:20, lHit:0.50, dHit:0.80, minArm:'0.08s (~11.6m)', gore:2500 },
+  frag: { name:'Frag Grenade (Shrapnel)', type:'frag', count:500, minDmg:45, maxDmg:124, bleed:25, gore:600, goreRad:3 },
+  slap: { name:'Breaching Slap Charge', type:'cone', dmg:300, max:6, halfAngle:35, distPow:1.5, angPow:1.0 }
+};
+
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+// Exact port of BulletInstance.GetPenChance
+function getPenChance(durFrac, bulletPen, armourRating) {
+  const d = clamp(durFrac, 0, 1);
+  if (d <= 0 || armourRating <= 0 || bulletPen >= armourRating) return 1.0;
+  if (d > 0.5) return 0.0;
+  const rLow = armourRating - 0.5;
+  if (bulletPen >= rLow) {
+    if (d > 0.05) {
+      const base = clamp((bulletPen - rLow) * 2, 0, 1) * 0.5;
+      const t = clamp((0.5 - d) / 0.45, 0, 1);
+      return base + (0.95 - base) * t;
+    }
+    return 1.0 - 0.05 * clamp(d / 0.05, 0, 1);
+  } else {
+    return 1.0 - clamp(d / 0.05, 0, 1);
+  }
+}
+
+function applyZoneDamage(state, target, zone, dmg) {
+  // Exact port of TakeDamageServer -> ProcessCrossDamage -> ApplyDamage
+  if (dmg <= 0) return;
+  if (zone === 'head') {
+    state.head = Math.max(0, state.head - dmg);
+    if (state.head <= 1.0) state.dead = true;
+  } else if (zone === 'chest') {
+    state.chest = Math.max(0, state.chest - dmg);
+    if (state.chest <= 0) state.dead = true;
+  } else if (zone === 'stomach') {
+    if (state.stomach - dmg <= 0) {
+      const ov = (dmg - state.stomach) * target.cross.stomach;
+      applyZoneDamage(state, target, 'chest', ov);
+    }
+    state.stomach = Math.max(0, state.stomach - dmg);
+  } else if (zone === 'arm') {
+    if (state.arm - dmg < 0) {
+      const ov = (dmg - state.arm) * target.cross.arm;
+      applyZoneDamage(state, target, 'chest', ov);
+    }
+    state.arm = Math.max(0, state.arm - dmg);
+  } else if (zone === 'leg') {
+    if (state.leg - dmg < 0) {
+      const ov = (dmg - state.leg) * target.cross.leg;
+      applyZoneDamage(state, target, 'stomach', ov);
+    }
+    state.leg = Math.max(0, state.leg - dmg);
+  }
+}
+
+// Simulate expected STK for repeated shots on a zone (deterministic expectation with plate degradation)
+function simulateSTK(ammo, target, plate, durPct, zone, useArmored, includeFrag, ricMult) {
+  const baseDmg = Math.round(ammo.dmg * ricMult);
+  const expFrag = includeFrag ? baseDmg * ammo.fragCh * (ammo.fragMx * 0.5) : 0;
+  const penDmg = baseDmg + expFrag;
+  const bluntDmg = (useArmored && plate.rating > 0) ? Math.round(baseDmg * ammo.blunt * plate.blunt) : baseDmg;
+
+  const st = { head: target.hp.head, chest: target.hp.chest, stomach: target.hp.stomach, arm: target.hp.arm, leg: target.hp.leg, dead: false };
+  let dur = (useArmored && plate.dur > 0) ? plate.dur * (durPct / 100) : 0;
+  const durLoss = (useArmored && plate.dur > 0) ? ammo.admg * plate.admgMult : 0;
+  let plateBreakShot = (useArmored && plate.dur > 0 && durLoss > 0) ? Math.ceil(dur / durLoss) : null;
+
+  const firstPen = (useArmored && plate.rating > 0) ? getPenChance(plate.dur > 0 ? dur / plate.dur : 0, ammo.pen, plate.rating) : 1.0;
+
+  let shots = 0;
+  while (!st.dead && shots < 60) {
+    shots++;
+    const p = (useArmored && plate.rating > 0) ? getPenChance(plate.dur > 0 ? dur / plate.dur : 0, ammo.pen, plate.rating) : 1.0;
+    const expDmg = p * penDmg + (1 - p) * bluntDmg;
+    applyZoneDamage(st, target, zone, expDmg);
+    if (useArmored && plate.dur > 0) dur = Math.max(0, dur - durLoss);
+  }
+  return { stk: st.dead ? shots : 99, firstPen, penDmg, bluntDmg, plateBreakShot };
+}
+
+function stkBadge(stk) {
+  if (stk >= 99) return '<span class="badge stk-hi">60+</span>';
+  const cls = stk === 1 ? 'stk-1' : stk === 2 ? 'stk-2' : stk <= 4 ? 'stk-3' : 'stk-hi';
+  return `<span class="badge ${cls}">${stk}</span>`;
+}
+function stkColor(stk) {
+  if (stk <= 1) return '#3fb950';
+  if (stk === 2) return '#d29922';
+  if (stk <= 4) return '#db6d28';
+  return '#f85149';
+}
+
+// STATE
+let curTarget = 'bot';
+let curPlate = 'none';
+let sortCol = 'cal', sortAsc = true;
+
+// Init dropdowns
+const ammoSel = document.getElementById('ammoSelect');
+const calGroups = [...new Set(AMMO.map(a => a.cal))];
+calGroups.forEach(cal => {
+  const og = document.createElement('optgroup');
+  og.label = cal;
+  AMMO.forEach((a, idx) => {
+    if (a.cal === cal) {
+      const opt = document.createElement('option');
+      opt.value = idx;
+      opt.textContent = `${a.name} (Dmg ${a.dmg} | Pen ${a.pen.toFixed(2)})`;
+      if (a.name === '5.56x45 M855A1') opt.selected = true;
+      og.appendChild(opt);
+    }
+  });
+  ammoSel.appendChild(og);
+});
+
+const barrierSel = document.getElementById('barrierSelect');
+BARRIERS.forEach((b, i) => {
+  const opt = document.createElement('option');
+  opt.value = i;
+  opt.textContent = i === 0 ? b.name : `${b.name} (Res ${b.penRes}, Spd ÷${b.spdRed}, Defl ${b.defl}°)`;
+  barrierSel.appendChild(opt);
+});
+
+const helmetSel = document.getElementById('helmetSelect');
+HELMETS.forEach((h, i) => {
+  const opt = document.createElement('option');
+  opt.value = i;
+  opt.textContent = i === 0 ? h.name : `${h.name} (Lvl ${h.rating.toFixed(1)}, Dur ${h.dur}, Blunt ${h.blunt}×)`;
+  helmetSel.appendChild(opt);
+});
+
+const levelSel = document.getElementById('levelSelect');
+const enemySel = document.getElementById('enemySelect');
+LEVELS.forEach(l => {
+  const opt = document.createElement('option');
+  opt.value = l.id;
+  opt.textContent = l.id === 'all' ? l.name : `[${l.lvl}] ${l.name} — ${l.loc}`;
+  levelSel.appendChild(opt);
+});
+function populateEnemies() {
+  const lvl = LEVELS.find(l => l.id === levelSel.value) || LEVELS[0];
+  enemySel.innerHTML = '';
+  lvl.enemies.forEach(eid => {
+    const e = ENEMY_PRESETS[eid];
+    const opt = document.createElement('option');
+    opt.value = eid;
+    opt.textContent = e.name;
+    enemySel.appendChild(opt);
+  });
+  renderCalc();
+}
+levelSel.addEventListener('change', populateEnemies);
+enemySel.addEventListener('change', renderCalc);
+populateEnemies();
+
+const tableCalSel = document.getElementById('tableCaliber');
+tableCalSel.innerHTML = '<option value="">All Calibers</option>' + calGroups.map(c => `<option value="${c}">${c}</option>`).join('');
+
+// Tab navigation
+document.querySelectorAll('nav button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+// Button groups
+function wireGroup(id, cb) {
+  document.querySelectorAll(`#${id} button`).forEach(b => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll(`#${id} button`).forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      cb(b.dataset.val);
+    });
+  });
+}
+wireGroup('targetBtns', v => { curTarget = v; enemySel.value = 'custom'; if (!enemySel.value) { levelSel.value = 'all'; populateEnemies(); enemySel.value = 'custom'; } renderCalc(); });
+wireGroup('plateBtns', v => { curPlate = v; enemySel.value = 'custom'; if (!enemySel.value) { levelSel.value = 'all'; populateEnemies(); enemySel.value = 'custom'; } renderCalc(); });
+
+let expTarget = 'bot';
+wireGroup('expTargetBtns', v => { expTarget = v; renderExplosives(); });
+
+['ammoSelect', 'durSlider', 'helmetSelect', 'hDurSlider', 'fragChk', 'barrierSelect', 'ricChk', 'ricSlider'].forEach(id => {
+  document.getElementById(id).addEventListener('input', renderCalc);
+  document.getElementById(id).addEventListener('change', renderCalc);
+});
+
+function renderCalc() {
+  const ammo = AMMO[+ammoSel.value];
+  const preset = ENEMY_PRESETS[enemySel.value] || ENEMY_PRESETS.custom;
+  const usePreset = preset.target !== null;
+  const target = usePreset ? TARGETS[preset.target] : TARGETS[curTarget];
+  const plate = PLATES[curPlate];
+  const durPct = +document.getElementById('durSlider').value;
+  document.getElementById('durVal').textContent = durPct + '%';
+  const helmetObj = HELMETS[+helmetSel.value];
+  const hDurPct = +document.getElementById('hDurSlider').value;
+  document.getElementById('hDurVal').textContent = hDurPct + '%';
+  const incFrag = document.getElementById('fragChk').checked;
+
+  const eBadge = document.getElementById('enemyBadge');
+  if (usePreset) {
+    eBadge.style.display = 'block';
+    eBadge.innerHTML = `<b>Preset active (${preset.name}):</b> ${preset.desc}`;
+  } else {
+    eBadge.style.display = 'none';
+  }
+  const barrier = BARRIERS[+barrierSel.value];
+  const isRic = document.getElementById('ricChk').checked;
+  document.getElementById('ricBox').style.display = isRic ? 'block' : 'none';
+  const ricAngle = +document.getElementById('ricSlider').value;
+  document.getElementById('ricVal').textContent = ricAngle + '°';
+  const ricMult = isRic ? (ricAngle / 270) : 1.0;
+  document.getElementById('ricMultVal').textContent = ricMult.toFixed(2);
+
+  // Barrier info
+  const bNote = document.getElementById('barrierNote');
+  if (barrier.spdRed > 1 || barrier.penRes > 0) {
+    const penP = barrier.penRes <= 0 ? 1 : (ammo.pen >= barrier.penRes ? 1 : Math.pow(ammo.pen / barrier.penRes, 2));
+    const exitSpd = Math.round(ammo.spd / barrier.spdRed);
+    const exitPenAmt = (ammo.penAmt / barrier.spdRed).toFixed(2);
+    bNote.style.display = 'block';
+    bNote.innerHTML = `<b>Barrier (${barrier.name}):</b> Pen chance <b>${(penP*100).toFixed(0)}%</b> • Exit speed <b>${exitSpd} m/s</b> • Remaining pen depth <b>${exitPenAmt} m</b> • Max deflection <b>±${barrier.defl}°</b>.<br>HP damage is <b>not</b> reduced by barrier penetration (only gore damage drops with speed).`;
+  } else {
+    bNote.style.display = 'none';
+  }
+
+  // Stats pills
+  document.getElementById('ammoTitle').textContent = `${ammo.name} (${ammo.cal})`;
+  const effSpd = ammo.spd / barrier.spdRed * (isRic ? ricMult : 1);
+  const spdRatio = clamp(effSpd / ammo.spd, 0, 1);
+  const effGore = ammo.gore * Math.pow(spdRatio, 2);
+  document.getElementById('ammoStats').innerHTML = [
+    ['Base Damage', ammo.dmg + (ammo.pellets > 1 ? ` ×${ammo.pellets}` : '')],
+    ['Muzzle Speed', `${ammo.spd} m/s`],
+    ['Drag / BC', `${ammo.drag} / ${ammo.bc}`],
+    ['Armor Pen', ammo.pen.toFixed(2)],
+    ['Armor Dmg', ammo.admg],
+    ['Blunt Mult', ammo.blunt.toFixed(2) + '×'],
+    ['Frag Ch / Max', `${(ammo.fragCh*100).toFixed(0)}% / +${(ammo.fragMx*100).toFixed(0)}%`],
+    ['Pen Depth', ammo.penAmt.toFixed(2) + ' m'],
+    ['Bleed / Heavy', `${ammo.bleed}% / ${ammo.hvy}%`],
+    ['Fracture', ammo.frac + '%'],
+    ['Gore (Head×)', `${effGore.toFixed(1)} (${ammo.goreHs}×)`]
+  ].map(([k,v]) => `<div class="pill"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+
+  // Hitzone rows
+  const zones = [
+    { id:'head',    label:'Head',      armObj: usePreset ? preset.head    : helmetObj,   dPct: usePreset ? 100 : hDurPct, ovNote:'Lethal (≤ 1 HP)' },
+    { id:'chest',   label:'Chest',     armObj: usePreset ? preset.chest   : plate,       dPct: usePreset ? 100 : durPct,  ovNote:'Lethal (≤ 0 HP)' },
+    { id:'stomach', label:'Stomach',   armObj: usePreset ? preset.stomach : plate,       dPct: usePreset ? 100 : durPct,  ovNote:`${(target.cross.stomach*100).toFixed(0)}% → Chest` },
+    { id:'arm',     label:'Arm (L/R)', armObj: usePreset ? preset.arm     : PLATES.none, dPct: usePreset ? 100 : 0,       ovNote:`${(target.cross.arm*100).toFixed(0)}% → Chest` },
+    { id:'leg',     label:'Leg (L/R)', armObj: PLATES.none,                              dPct: 0,                         ovNote:`${(target.cross.leg*100).toFixed(0)}% → Stom → ${(target.cross.leg*target.cross.stomach*100).toFixed(1)}% Chest` }
+  ];
+
+  const rows = zones.map(z => {
+    const hasArm = z.armObj.rating > 0;
+    const r = simulateSTK(ammo, target, z.armObj, z.dPct, z.id, hasArm, incFrag, ricMult);
+    // color SVG
+    const col = stkColor(r.stk);
+    if (z.id === 'arm') {
+      ['larm','rarm'].forEach(s => { document.getElementById('svg-'+s).style.fill = col; document.getElementById('lbl-'+s).textContent = r.stk>=99?'60+':r.stk; });
+    } else if (z.id === 'leg') {
+      ['lleg','rleg'].forEach(s => { document.getElementById('svg-'+s).style.fill = col; document.getElementById('lbl-'+s).textContent = r.stk>=99?'60+':r.stk; });
+    } else {
+      document.getElementById('svg-'+z.id).style.fill = col;
+      document.getElementById('lbl-'+z.id).textContent = r.stk>=99?'60+':r.stk;
+    }
+    const penStr = hasArm ? `${(r.firstPen*100).toFixed(0)}%` : '—';
+    const bluntStr = hasArm ? r.bluntDmg : '—';
+    const brkStr = (hasArm && r.plateBreakShot) ? `${r.plateBreakShot} shots` : '—';
+    return `<tr>
+      <td class="left"><b>${z.label}</b></td>
+      <td class="mono">${target.hp[z.id]}</td>
+      <td class="mono">${penStr}</td>
+      <td class="mono">${r.penDmg.toFixed(1)}</td>
+      <td class="mono">${bluntStr}</td>
+      <td style="color:var(--muted)">${z.ovNote}</td>
+      <td>${stkBadge(r.stk)}</td>
+      <td class="mono" style="color:var(--muted)">${brkStr}</td>
+    </tr>`;
+  });
+  document.getElementById('hitzoneBody').innerHTML = rows.join('');
+
+  const thighHits = effGore > 0 ? Math.ceil(500 / effGore) : '∞';
+  const armHits = effGore > 0 ? Math.ceil(200 / effGore) : '∞';
+  document.getElementById('stkFootnote').innerHTML =
+    `<b>Notes:</b> STK simulates shot-by-shot plate durability loss (${plate.name}: ${plate.dur} dur × ${plate.admgMult} dmg mult) and exact <code>ProcessCrossDamage</code> limb overflow. ` +
+    `Gore dismemberment at current speed: ~<b>${thighHits}</b> hits to sever thigh (500 pool), ~<b>${armHits}</b> hits for forearm (200 pool).` +
+    (ammo.pellets > 1 ? ` <b>Shotgun load:</b> values above are <i>per pellet/dart</i> (fires ${ammo.pellets} per trigger pull).` : '');
+}
+
+// TAB 2: TABLE
+function renderTable() {
+  const q = document.getElementById('tableSearch').value.trim().toLowerCase();
+  const calF = document.getElementById('tableCaliber').value;
+  const target = TARGETS[document.getElementById('tableTarget').value];
+  const plate = PLATES[document.getElementById('tablePlate').value];
+
+  let list = AMMO.filter(a => (!calF || a.cal === calF) && (!q || a.name.toLowerCase().includes(q) || a.cal.toLowerCase().includes(q)));
+  list = list.map(a => ({
+    ...a,
+    stkChest: simulateSTK(a, target, plate, 100, 'chest', true, true, 1).stk,
+    stkHead:  simulateSTK(a, target, plate, 100, 'head', false, true, 1).stk,
+    stkStom:  simulateSTK(a, target, plate, 100, 'stomach', true, true, 1).stk,
+    stkLeg:   simulateSTK(a, target, plate, 100, 'leg', false, true, 1).stk
+  }));
+
+  list.sort((a, b) => {
+    let va = a[sortCol], vb = b[sortCol];
+    if (typeof va === 'string') return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+    return sortAsc ? va - vb : vb - va;
+  });
+
+  document.getElementById('ammoTableBody').innerHTML = list.map(a => `
+    <tr>
+      <td class="left"><b>${a.name}</b></td>
+      <td class="left" style="color:var(--muted)">${a.cal}</td>
+      <td class="mono">${a.spd}</td>
+      <td class="mono">${a.dmg}</td>
+      <td class="mono" style="color:${a.pen>=4?'var(--green)':a.pen>=3?'var(--accent)':'var(--text)'}">${a.pen.toFixed(2)}</td>
+      <td class="mono">${a.admg}</td>
+      <td class="mono">${a.blunt.toFixed(2)}</td>
+      <td class="mono">${a.penAmt.toFixed(2)}</td>
+      <td>${stkBadge(a.stkChest)}</td>
+      <td>${stkBadge(a.stkHead)}</td>
+      <td>${stkBadge(a.stkStom)}</td>
+      <td>${stkBadge(a.stkLeg)}</td>
+      <td class="mono">${a.gore}</td>
+      <td class="mono">${a.bleed}%</td>
+    </tr>
+  `).join('');
+}
+
+document.querySelectorAll('#ammoTable th').forEach(th => {
+  th.addEventListener('click', () => {
+    const c = th.dataset.col;
+    if (sortCol === c) sortAsc = !sortAsc; else { sortCol = c; sortAsc = (c === 'name' || c === 'cal' || c.startsWith('stk')); }
+    renderTable();
+  });
+});
+['tableSearch', 'tableCaliber', 'tableTarget', 'tablePlate'].forEach(id => {
+  document.getElementById(id).addEventListener('input', renderTable);
+  document.getElementById(id).addEventListener('change', renderTable);
+});
+
+// TAB 3: EXPLOSIVES
+function setCover(v) {
+  document.getElementById('expCover').value = v;
+  renderExplosives();
+}
+['expSelect', 'expDist', 'expCover', 'expAngle', 'expFragHits'].forEach(id => {
+  document.getElementById(id).addEventListener('input', renderExplosives);
+  document.getElementById(id).addEventListener('change', renderExplosives);
+});
+
+function renderExplosives() {
+  const key = document.getElementById('expSelect').value;
+  const ex = EXPLOSIVES[key];
+  const target = TARGETS[expTarget];
+  const dist = +document.getElementById('expDist').value;
+  const cover = +document.getElementById('expCover').value / 100;
+  const angle = +document.getElementById('expAngle').value;
+  const fragHits = +document.getElementById('expFragHits').value;
+
+  document.getElementById('expDistVal').textContent = dist.toFixed(1) + ' m';
+  document.getElementById('expCoverVal').textContent = Math.round(cover * 100) + '%';
+  document.getElementById('expAngleVal').textContent = angle + '°';
+  document.getElementById('expFragVal').textContent = fragHits;
+
+  document.getElementById('expCoverWrap').style.display = ex.type === 'radial' ? 'block' : 'none';
+  document.getElementById('expAngleWrap').style.display = ex.type === 'cone' ? 'block' : 'none';
+  document.getElementById('expFragWrap').style.display  = ex.type === 'frag' ? 'block' : 'none';
+
+  document.getElementById('expTitle').textContent = ex.name;
+  const parts = [
+    { id:'head', name:'Head', hp:target.hp.head },
+    { id:'chest', name:'Chest', hp:target.hp.chest },
+    { id:'stomach', name:'Stomach', hp:target.hp.stomach },
+    { id:'arm', name:'Left Arm', hp:target.hp.arm },
+    { id:'arm', name:'Right Arm', hp:target.hp.arm },
+    { id:'leg', name:'Left Leg', hp:target.hp.leg },
+    { id:'leg', name:'Right Leg', hp:target.hp.leg }
+  ];
+
+  if (ex.type === 'radial') {
+    const inRange = dist < ex.max && cover > 0;
+    const t = clamp((dist - ex.lethal) / (ex.max - ex.lethal), 0, 1);
+    const falloff = inRange ? (1 - t) : 0;
+    let hitCh = 0;
+    if (inRange) {
+      if (dist <= ex.lethal * 0.5) hitCh = 1.0;
+      else if (dist <= ex.lethal) hitCh = 1 - (1 - ex.lHit) * (1 - ex.dHit); // fallthrough!
+      else hitCh = ex.dHit;
+    }
+
+    // Monte Carlo 2000 trials for exact kill probability (7 parts + 70% head mitigation + 0.75..1.25 variance + overflow)
+    let kills = 0, N = 2000;
+    if (inRange) {
+      for (let i = 0; i < N; i++) {
+        const st = { head:target.hp.head, chest:target.hp.chest, stomach:target.hp.stomach, arm:target.hp.arm, leg:target.hp.leg, dead:false };
+        const armR = target.hp.arm, legR = target.hp.leg;
+        const pList = ['head','chest','stomach','larm','rarm','lleg','rleg'];
+        const limbHP = { larm:armR, rarm:armR, lleg:legR, rleg:legR };
+        for (const p of pList) {
+          let hit = false;
+          if (dist <= ex.lethal * 0.5) hit = true;
+          else if (dist <= ex.lethal) hit = (Math.random() < ex.lHit) || (Math.random() < ex.dHit);
+          else hit = Math.random() < ex.dHit;
+          if (!hit) continue;
+          let d = Math.round(ex.dmg * falloff * (0.75 + Math.random() * 0.5));
+          if (p === 'head' && Math.random() < 0.7) d = Math.round(d * (0.1 + Math.random() * 0.2));
+          if (cover < 1) d = Math.round(d * cover);
+          if (d <= 0) continue;
+          if (p === 'larm' || p === 'rarm') {
+            if (limbHP[p] - d < 0) applyZoneDamage(st, target, 'chest', (d - limbHP[p]) * target.cross.arm);
+            limbHP[p] = Math.max(0, limbHP[p] - d);
+          } else if (p === 'lleg' || p === 'rleg') {
+            if (limbHP[p] - d < 0) applyZoneDamage(st, target, 'stomach', (d - limbHP[p]) * target.cross.leg);
+            limbHP[p] = Math.max(0, limbHP[p] - d);
+          } else {
+            applyZoneDamage(st, target, p, d);
+          }
+        }
+        if (st.dead) kills++;
+      }
+    }
+    const killPct = (kills / N * 100);
+    const meanBodyDmg = Math.round(ex.dmg * falloff * cover);
+    const meanHeadDmg = Math.round(meanBodyDmg * (0.3 * 1.0 + 0.7 * 0.2));
+
+    document.getElementById('expStats').innerHTML = [
+      ['Est. Kill Prob', `<span style="color:${killPct>=80?'var(--green)':killPct>=35?'var(--yellow)':'var(--red)'}">${killPct.toFixed(0)}%</span>`],
+      ['Falloff Mult', (falloff*100).toFixed(0) + '%'],
+      ['Per-Part Hit%', (hitCh*100).toFixed(0) + '%'],
+      ['Min Arming', ex.minArm],
+      ['Lethal / Max', `${ex.lethal}m / ${ex.max}m`],
+      ['Blast Gore', ex.gore]
+    ].map(([k,v]) => `<div class="pill"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+
+    document.getElementById('expNotes').innerHTML =
+      `Inside <b>${(ex.lethal*0.5).toFixed(1)}m</b>, all 7 body parts have <b>100%</b> hit chance. Between ${(ex.lethal*0.5).toFixed(1)}m and ${ex.lethal}m, a failed lethal roll falls through to the outer roll (effective <b>${((1-(1-ex.lHit)*(1-ex.dHit))*100).toFixed(0)}%</b>). Each part rolls 0.75×–1.25× damage; Head has a 70% chance to take only 10%–30% damage.`;
+
+    document.getElementById('expBody').innerHTML = parts.map(p => `
+      <tr>
+        <td class="left"><b>${p.name}</b></td>
+        <td class="mono">${p.hp}</td>
+        <td class="mono">${(hitCh*100).toFixed(0)}%</td>
+        <td class="mono">${p.id==='head' ? meanHeadDmg : meanBodyDmg}</td>
+        <td style="color:var(--muted)">${p.id==='head' ? '70% chance of 0.1–0.3× mitigation' : 'Overflows normally if > HP'}</td>
+      </tr>`).join('');
+  } else if (ex.type === 'cone') {
+    const inCone = dist < ex.max && angle <= ex.halfAngle;
+    const dmg = inCone ? Math.round(ex.dmg * Math.pow(1 - dist / ex.max, ex.distPow) * Math.pow(1 - angle / ex.halfAngle, ex.angPow)) : 0;
+    const st = { head:target.hp.head, chest:target.hp.chest, stomach:target.hp.stomach, arm:target.hp.arm, leg:target.hp.leg, dead:false };
+    if (dmg > 0) { ['head','chest','stomach','arm','arm','leg','leg'].forEach(z => applyZoneDamage(st, target, z, dmg)); }
+    document.getElementById('expStats').innerHTML = [
+      ['Result', st.dead ? '<span style="color:var(--green)">LETHAL</span>' : (dmg > 0 ? '<span style="color:var(--yellow)">WOUNDS</span>' : 'OUTSIDE CONE')],
+      ['Cone Damage', dmg],
+      ['Max Range', ex.max + ' m'],
+      ['Half-Angle', ex.halfAngle + '°'],
+      ['Falloff', 'dist^1.5 × ang^1.0']
+    ].map(([k,v]) => `<div class="pill"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+    document.getElementById('expNotes').innerHTML = `Slap charge projects a <b>35° half-angle, 6.0 m</b> shaped-charge cone forward (through the breached door). Outside the main cone, reduced 0.1× / 0.05× / 0.005× bands apply.`;
+    document.getElementById('expBody').innerHTML = parts.map(p => `
+      <tr><td class="left"><b>${p.name}</b></td><td class="mono">${p.hp}</td><td class="mono">${inCone?'100%':'0%'}</td><td class="mono">${dmg}</td><td style="color:var(--muted)">${inCone?'In blast cone':'Outside 35° / 6m cone'}</td></tr>`).join('');
+  } else {
+    // Frag grenade shrapnel
+    let kills = 0, N = 2000;
+    for (let i = 0; i < N; i++) {
+      const st = { head:target.hp.head, chest:target.hp.chest, stomach:target.hp.stomach, arm:target.hp.arm, leg:target.hp.leg, dead:false };
+      const pool = ['head','chest','stomach','arm','arm','leg','leg'];
+      for (let h = 0; h < fragHits; h++) {
+        const z = pool[Math.floor(Math.random() * pool.length)];
+        const d = 45 + Math.floor(Math.random() * 80); // 45..124
+        applyZoneDamage(st, target, z, d);
+      }
+      if (st.dead) kills++;
+    }
+    const kp = kills / N * 100;
+    document.getElementById('expStats').innerHTML = [
+      ['Est. Kill Prob', `<span style="color:${kp>=80?'var(--green)':kp>=35?'var(--yellow)':'var(--red)'}">${kp.toFixed(0)}%</span>`],
+      ['Per-Frag Dmg', '45 – 124 (avg 84.5)'],
+      ['Frag Count', ex.count],
+      ['Bleed / Frag', ex.bleed + '%'],
+      ['Blast Gore', dist <= ex.goreRad ? `${ex.gore} (≤3m)` : '0 (>3m)']
+    ].map(([k,v]) => `<div class="pill"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+    document.getElementById('expNotes').innerHTML = `Frag grenades spawn <b>500 physical shrapnel rays</b> (400–1300 m/s), including fragments targeted at nearby characters with 5° spread. Each hit deals 45–124 HP directly (bypassing BulletInstance armor checks).`;
+    document.getElementById('expBody').innerHTML = parts.map(p => `
+      <tr><td class="left"><b>${p.name}</b></td><td class="mono">${p.hp}</td><td class="mono">Ray-based</td><td class="mono">84.5 / hit</td><td style="color:var(--muted)">${p.hp<=84.5?'1 frag lethal on avg':'2+ frags or overflow'}</td></tr>`).join('');
+  }
+}
+
+renderCalc();
+renderTable();
+renderExplosives();
+
+// Populate Helmets vs Plates comparison table
+(function renderHelmetsTab() {
+  const rows = [
+    ...HELMETS.filter(h => h.id !== 'none').map(h => ({ name: h.name, slot: 'Helmet', rating: h.rating, dur: h.dur, blunt: h.blunt, admg: h.admgMult, note: h.note })),
+    ...Object.entries(PLATES).filter(([k]) => k !== 'none').map(([k, p]) => ({ name: p.name + ' (Vest Plate)', slot: 'Body Plate', rating: p.rating, dur: p.dur, blunt: p.blunt, admg: p.admgMult, note: 'Standard vest plate preset' }))
+  ];
+  document.getElementById('helmetCompBody').innerHTML = rows.map(r => `
+    <tr>
+      <td class="left"><b>${r.name}</b></td>
+      <td class="left" style="color:${r.slot==='Helmet'?'var(--accent2)':'var(--accent)'}">${r.slot}</td>
+      <td class="mono">${r.rating.toFixed(1)}</td>
+      <td class="mono">${r.dur}</td>
+      <td class="mono" style="color:${r.blunt>=1?'var(--red)':'var(--green)'}">${r.blunt.toFixed(2)}×</td>
+      <td class="mono">${r.admg.toFixed(2)}×</td>
+      <td class="mono"><b>${(r.dur / r.admg).toFixed(1)}</b></td>
+      <td class="left" style="color:var(--muted)">${r.note}</td>
+    </tr>`).join('');
+
+  document.getElementById('levelRosterBody').innerHTML = LEVELS.filter(l => l.id !== 'all').map(l => `
+    <tr>
+      <td class="left mono" style="color:var(--muted)">${l.lvl}</td>
+      <td class="left"><b>${l.name}</b></td>
+      <td class="left" style="color:var(--muted)">${l.loc}</td>
+      <td class="left">${l.enemies.map(e => ENEMY_PRESETS[e].name).join(', ')}</td>
+      <td class="left" style="color:var(--accent)">${l.maxArm}</td>
+    </tr>`).join('');
+})();
+
+// TAB 5: CONSOLE COMMANDS
+const CONSOLE_COMMANDS = [
+  // Health & Player
+  { cmd:'godmode', cat:'Health & Player', scope:'Player', desc:'Toggles full invulnerability (marks session as cheated).' },
+  { cmd:'DemiGodmode', cat:'Health & Player', scope:'Player', desc:'Toggles demi-godmode (take damage without dying).' },
+  { cmd:'checkHealth', cat:'Health & Player', scope:'Player', desc:'Prints current per-body-part HP values to the console.' },
+  { cmd:'TakeDamage <amount> <part>', cat:'Health & Player', scope:'Player', desc:'Applies direct damage to a specific body part on your player (great for testing overflow & bleeds).' },
+  { cmd:'kill', cat:'Health & Player', scope:'Player', desc:'Instantly kills the local player.' },
+  { cmd:'ToggleFriendlyFire', cat:'Health & Player', scope:'Host/Server', desc:'Toggles friendly fire on or off.' },
+  { cmd:'LogCurrentArmStaminaValue', cat:'Health & Player', scope:'Player', desc:'Logs current arm stamina value.' },
+  // AI & Bots
+  { cmd:'AI_ToggleBrainAI', cat:'AI & Bots', scope:'Host/Server', desc:'Toggles bot AI brains on/off (freeze bots in place for clean hitbox/armor testing).' },
+  { cmd:'AI_ToggleEyes', cat:'AI & Bots', scope:'Host/Server', desc:'Toggles bot vision/detection (blind bots so they do not shoot back while testing).' },
+  { cmd:'SetAIAgentsState', cat:'AI & Bots', scope:'Host/Server', desc:'Enables/disables bot NavMesh movement agents.' },
+  { cmd:'SetAIAnimationState', cat:'AI & Bots', scope:'Host/Server', desc:'Enables/disables bot animations.' },
+  { cmd:'SetAIRagdollState', cat:'AI & Bots', scope:'Host/Server', desc:'Enables/disables bot ragdolls.' },
+  { cmd:'GetAICount', cat:'AI & Bots', scope:'Any', desc:'Prints the current live AI bot count.' },
+  { cmd:'SERVERONLY_CustomAISpawnList_RemoveAll', cat:'AI & Bots', scope:'Host/Server', desc:'Clears the custom AI spawn list before adding specific archetypes.' },
+  { cmd:'SERVERONLY_CustomAISpawnList_AddAI', cat:'AI & Bots', scope:'Host/Server', desc:'Adds a specific BotArchetype to the custom spawn list (use man for exact arg format).' },
+  { cmd:'RespawnCustomAI', cat:'AI & Bots', scope:'Host/Server', desc:'Spawns bots using your custom AI spawn list.' },
+  { cmd:'RespawnAI', cat:'AI & Bots', scope:'Host/Server', desc:'Respawns the level’s standard AI bots.' },
+  { cmd:'DebugKillAll', cat:'AI & Bots', scope:'Host/Server', desc:'Kills all live AI bots.' },
+  { cmd:'DebugKillAllSpecific', cat:'AI & Bots', scope:'Host/Server', desc:'Kills specific AI bots.' },
+  { cmd:'DebugDestroyAllAi', cat:'AI & Bots', scope:'Host/Server', desc:'Destroys all AI bot GameObjects.' },
+  { cmd:'SetAIDifficulty', cat:'AI & Bots', scope:'Host/Server', desc:'Changes AI difficulty.' },
+  { cmd:'SetBotViewDistanceMultiplier', cat:'AI & Bots', scope:'Host/Server', desc:'Scales bot sight/detection range multiplier.' },
+  { cmd:'Debug_DumpAI_InCombatState', cat:'AI & Bots', scope:'Any', desc:'Dumps current AI combat state diagnostics.' },
+  { cmd:'AI_ToggleMeshes / AI_TogglePuppet', cat:'AI & Bots', scope:'Any', desc:'Toggles AI character meshes or puppet sync.' },
+  // Weapons, Gear & Logs
+  { cmd:'ToggleGunDebugLogs', cat:'Weapons, Gear & Logs', scope:'Any', desc:'Enables verbose gun/ballistics debug logging to Player.log.' },
+  { cmd:'ToggleDebugLogs / ToggleDebugUI', cat:'Weapons, Gear & Logs', scope:'Any', desc:'Toggles general debug logging and on-screen debug UI.' },
+  { cmd:'OpenPlayerLogFolder', cat:'Weapons, Gear & Logs', scope:'Any', desc:'Opens the folder containing Player.log in Windows Explorer.' },
+  { cmd:'SpawnWeapon', cat:'Weapons, Gear & Logs', scope:'Host/Server', desc:'Spawns a weapon directly into the scene.' },
+  { cmd:'GetWeaponLoadout / SetWeaponLoadout', cat:'Weapons, Gear & Logs', scope:'Player', desc:'Gets or sets the current weapon loadout.' },
+  { cmd:'SetCharacterLoadout <id>', cat:'Weapons, Gear & Logs', scope:'Player', desc:'Switches to a numbered character gear loadout slot.' },
+  { cmd:'character-modding / gear-bench', cat:'Weapons, Gear & Logs', scope:'Player', desc:'Opens character gear/armor customization.' },
+  { cmd:'impact-fx-stats', cat:'Weapons, Gear & Logs', scope:'Any', desc:'Shows bullet impact & decal spawn statistics since session start.' },
+  { cmd:'impact-decals / impact-vfx / impact-sfx', cat:'Weapons, Gear & Logs', scope:'Any', desc:'Toggles bullet impact decals, VFX, or SFX.' },
+  { cmd:'KeepScopeOnWhenNoADS', cat:'Weapons, Gear & Logs', scope:'Any', desc:'Keeps PiP scope rendering active when not ADS.' },
+  { cmd:'ISR_Add500Missiles', cat:'Weapons, Gear & Logs', scope:'Host/Server', desc:'Adds 500 ISR missiles for explosive/air-support testing.' },
+  { cmd:'weapon-modding [slot]', cat:'Weapons, Gear & Logs', scope:'[DEV]', desc:'Opens weapon modding anywhere (developer/playtester SteamID required).' },
+  // Maps & Operations
+  { cmd:'DebugStartOperation', cat:'Maps & Operations', scope:'Host/Server', desc:'Starts an operation by scene name, infil name, and gamemode.' },
+  { cmd:'startOperation / RestartOperation / EndOperation', cat:'Maps & Operations', scope:'Host/Server', desc:'Starts, restarts, or ends the active operation.' },
+  { cmd:'DebugStartExfil', cat:'Maps & Operations', scope:'Host/Server', desc:'Triggers extraction immediately.' },
+  { cmd:'ToggleRespawns', cat:'Maps & Operations', scope:'Host/Server', desc:'Toggles player respawns (server only).' },
+  { cmd:'DebugUnlockSimlations', cat:'Maps & Operations', scope:'Any', desc:'Unlocks simulation operations.' },
+  { cmd:'OperationTrainingAreaSwitch', cat:'Maps & Operations', scope:'Host/Server', desc:'Switches training area in the Operation Room.' },
+  { cmd:'all-scenes / active-scene', cat:'Maps & Operations', scope:'Any', desc:'Lists every scene name & build index in the game, or prints the active scene.' },
+  // Camera & World
+  { cmd:'ToggleFreeCamera', cat:'Camera & World', scope:'Any', desc:'Toggles free-fly spectator camera (use FreeCamera_SetSpeed / FreeCamera_SetCameraFOV to tune).' },
+  { cmd:'ToggleThirdPerson', cat:'Camera & World', scope:'Any', desc:'Toggles third-person camera view.' },
+  { cmd:'ToggleHelmetCam / ToggleBodyCam', cat:'Camera & World', scope:'Any', desc:'Toggles helmet cam or body cam view.' },
+  { cmd:'OpenAllDoors / CloseAllDoors / ResetAllDoors', cat:'Camera & World', scope:'Host/Server', desc:'Opens, closes, or resets all doors (useful for slap-charge / breaching tests).' },
+  { cmd:'ToggleRagdollsStayOnAfterDeath', cat:'Camera & World', scope:'Any', desc:'Keeps dead ragdolls active.' },
+  { cmd:'SetFoliageQuality / SetTerrainQuality', cat:'Camera & World', scope:'Any', desc:'Adjusts foliage or terrain quality on the fly.' },
+  { cmd:'spawn-polaris [dist] / despawn-polaris', cat:'Camera & World', scope:'Host/Server', desc:'Spawns/despawns a driveable Polaris in simulation operations.' },
+  // Console Utilities
+  { cmd:'man <command>', cat:'Console Utilities', scope:'Any', desc:'Prints exact parameter names, types, overloads, and description for any command.' },
+  { cmd:'bind / unbind / display-bindings', cat:'Console Utilities', scope:'Any', desc:'Binds a console command to a hotkey (e.g. quick RespawnAI or godmode).' },
+  { cmd:'clear', cat:'Console Utilities', scope:'Any', desc:'Clears the Quantum Console output.' },
+  { cmd:'enum-info <EnumType>', cat:'Console Utilities', scope:'Any', desc:'Prints all names & numeric values of an enum (e.g. enum-info BotArchetype or ArmourRating).' },
+  { cmd:'get-object-info <name>', cat:'Console Utilities', scope:'Any', desc:'Inspects a GameObject’s transform and attached components.' },
+  { cmd:'dev-whoami', cat:'Console Utilities', scope:'[DEV]', desc:'Prints whether your SteamID has developer/playtester console access.' }
+];
+
+function renderCommands() {
+  const q = document.getElementById('cmdSearch').value.trim().toLowerCase();
+  const cat = document.getElementById('cmdCat').value;
+  const filtered = CONSOLE_COMMANDS.filter(c => {
+    if (cat !== 'all' && c.cat !== cat) return false;
+    if (q && !(c.cmd.toLowerCase().includes(q) || c.desc.toLowerCase().includes(q) || c.cat.toLowerCase().includes(q))) return false;
+    return true;
+  });
+  document.getElementById('cmdBody').innerHTML = filtered.map(c => {
+    const scopeColor = c.scope === '[DEV]' ? 'var(--red)' : c.scope === 'Host/Server' ? 'var(--yellow)' : 'var(--green)';
+    return `<tr>
+      <td class="left mono"><b>${c.cmd}</b></td>
+      <td class="left" style="color:var(--muted)">${c.cat}</td>
+      <td class="left mono" style="color:${scopeColor}">${c.scope}</td>
+      <td class="left">${c.desc}</td>
+    </tr>`;
+  }).join('');
+}
+document.getElementById('cmdSearch').addEventListener('input', renderCommands);
+document.getElementById('cmdCat').addEventListener('change', renderCommands);
+renderCommands();
+</script>
+</body>
+</html>
