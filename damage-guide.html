@@ -126,6 +126,7 @@
     <button data-tab="helmets">Armor &amp; Level Enemies</button>
     <button data-tab="explosives">Explosives &amp; Breaching</button>
     <button data-tab="mechanics">Mechanics &amp; Formulas</button>
+    <button data-tab="permadeath">Permadeath</button>
     <button data-tab="console">Console Commands</button>
   </nav>
 </header>
@@ -509,15 +510,100 @@
       </div>
 
       <div class="card">
-        <h2>Scopes, Zeroing &amp; Permadeath</h2>
+        <h2>Scopes, Zeroing &amp; BDC</h2>
         <div class="math-box">
           $$\text{FOV}_{\text{scope}} = 2 \arctan\!\left(\frac{\tan(\text{FOV}_{\text{player}}/2) \cdot h_{\text{lens}} \cdot \frac{d_{\text{cal}}}{d_{\text{cal}} - \Delta z}}{M}\right)$$
         </div>
         <ul>
-          <li><b>Uncalibrated Reticles:</b> Scope FOV scales with your <b>Camera/ADS FOV</b> and lens screen height while <code>ReticleScale</code> is an arbitrary per-scope texture scale—reticle marks are <b>not</b> true MIL/MOA or caliber BDC.</li>
-          <li><b>Zeroing (<code>PageUp</code> / <code>PageDown</code>):</b> Raw angular clicks ($0.01^\circ \approx 0.175\text{ MIL} \approx 0.60\text{ MOA} \approx 1.75\text{ cm @ }100\text{ m}$, max $300$), saved silently per optic/weapon with <b>no HUD readout</b>.</li>
-          <li><b>Permadeath &amp; Co-op:</b> Profile-scoped (live PvE ops only); death writes <code>CerberusPermadeathPending</code> (anti-Alt+F4) and locks <b>Restart Operation</b>. Teammate deaths never wipe your profile. Co-op achievement runs (all active ops except COP Cobra) are tracked on the <b>Host's</b> Permadeath save per SteamID (<code>permadeathMate:</code>): same host must host across sessions, host death resets everyone's tracker, and non-Permadeath clients can carry a Permadeath host (and earn the achievement if they survive every op).</li>
+          <li><b>Uncalibrated Reticles:</b> Bullet drop uses real G1/G7 Mach drag + gravity, but scope FOV scales with your <b>Camera/ADS FOV</b> and lens screen height while <code>ReticleScale</code> is an arbitrary per-scope texture scale—reticle marks are <b>not</b> true MIL/MOA or caliber BDC.</li>
+          <li><b>Zeroing (<code>PageUp</code> / <code>PageDown</code>):</b> Raw angular clicks ($0.01^\circ \approx 0.175\text{ MIL} \approx 0.60\text{ MOA} \approx 1.75\text{ cm @ }100\text{ m}$, max $300$), <b>not</b> meters.</li>
+          <li><b>Silent Persistence:</b> <code>AssignSavedZero</code> saves your dialed offset per optic/weapon with <b>no HUD readout</b>—count clicks if you dial.</li>
+          <li><b>Non-PiP Sights (<code>ADS_Zeroing</code>):</b> Steps through discrete authored <code>adsRot</code> / <code>adsPos</code> entries with the same keys, also with no readout.</li>
         </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 5: PERMADEATH -->
+  <section id="tab-permadeath" class="tab">
+    <div class="grid grid-2">
+      <div class="card">
+        <h2>Core Permadeath Rules (<code>CerberusProfiles</code>)</h2>
+        <ul>
+          <li><b>Profile-Scoped:</b> Permadeath is a flag on your <b>Cerberus Profile</b> (mission laptop logon certificate, <code>CerberusProfile.Permadeath</code>), not a global lobby toggle.</li>
+          <li><b>When Deaths Count (<code>get_DeathCounts</code>):</b> Only during live <b>PvE operations</b>. Deaths in the Operation Room, Tutorial, PvP, or Simulations do <b>not</b> trigger Permadeath.</li>
+          <li><b>Anti-Alt+F4 (<code>CerberusPermadeathPending</code>):</b> The instant your local character dies (<code>Health.ApplyDeath</code> → <code>NoteLocalDeath</code>), <code>CerberusPermadeathPending</code> is written to your save file. Force-closing the game does not prevent the wipe—<code>ProcessPendingDeath</code> executes on next load or return to the Operation Room.</li>
+          <li><b>Restart Lock (<code>get_RestartLocked</code>):</b> Dying on a Permadeath profile sets <code>_permadeathThisOperation = true</code>, disabling <b>Restart Operation</b> (<code>PERMADEATH · THIS OPERATION CAN'T BE RESTARTED</code>).</li>
+          <li><b>What Gets Wiped (<code>WipeActiveProgress</code>):</b>
+            <ul>
+              <li><b>Custom Permadeath profile:</b> The profile certificate is <b>deleted</b>.</li>
+              <li><b>Default profile (with Permadeath enabled):</b> The profile stays, but all mission progression and <code>permadeathRun:</code> / <code>permadeathMate:</code> keys are <b>wiped</b>.</li>
+              <li>Steam achievements and non-profile settings are unaffected.</li>
+            </ul>
+          </li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2>Co-op &amp; Achievement Tracking (<code>Achievements</code>)</h2>
+        <div class="note">
+          <b>Achievement Goal:</b> Complete all active operations <b>except COP Cobra</b> in a single Permadeath run on <b>Realistic</b> or <b>Tier 1</b> difficulty, with no console cheats (<code>EffectiveHasCheated == false</code>).
+        </div>
+        <ul>
+          <li><b>Two Separate Layers:</b> Your local profile's survival (<code>NoteLocalDeath</code>) is completely independent from the <b>Host-tracked co-op achievement run</b> (<code>HostsPermadeathRun</code>).</li>
+          <li><b>Host-Stored Teammate Progress:</b> Whenever the host is on a Permadeath profile, the host tracks its own run under <code>permadeathRun:</code> and each teammate's run by SteamID under <code>permadeathMate:&lt;steamId&gt;:</code> inside the <b>Host's save file</b>.</li>
+          <li><b>Extraction Credit (<code>CreditTeammates</code>):</b> Only players who <b>extract alive</b> (present in <code>survivors</code>) receive credit for that operation.</li>
+          <li><b>Teammate Death (<code>NoteTeammateDeath</code>):</b> Clears <b>only that teammate's</b> <code>permadeathMate:&lt;steamId&gt;:</code> tracker on the host. The host and other surviving teammates keep their runs intact.</li>
+          <li><b>Unlock &amp; Rejoin Safety:</b> Finishing all required ops sends <code>GameManagerNetwork.TargetPermadeathRunDone</code> directly to that client. <code>NoteTeammateJoined</code> also re-checks <code>AwardTeammate</code> on rejoin in case an unlock RPC was missed.</li>
+        </ul>
+      </div>
+
+      <div class="card span-full">
+        <h2>Multiplayer Permadeath Outcome Matrix</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="left">Multiplayer Scenario</th>
+                <th class="left">Host's Permadeath Profile &amp; Run</th>
+                <th class="left">Client's Local Profile</th>
+                <th class="left">Client's Co-op Achievement Tracker (on Host)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="left"><b>Teammate dies, Host extracts alive</b></td>
+                <td class="left" style="color:var(--green)"><b>Safe</b> — Host gets mission credit</td>
+                <td class="left">Wiped/deleted <b>only if</b> that client was on a Permadeath profile</td>
+                <td class="left" style="color:var(--red)"><b>Cleared</b> for the dead teammate only; surviving teammates get credit</td>
+              </tr>
+              <tr>
+                <td class="left"><b>Host dies (on Permadeath profile)</b></td>
+                <td class="left" style="color:var(--red)"><b>Wiped / Deleted</b> (anti-Alt+F4 + restart locked)</td>
+                <td class="left" style="color:var(--green)"><b>Safe</b> (if client survived)</td>
+                <td class="left" style="color:var(--red)"><b>Lost for everyone</b> — host's save held all <code>permadeathMate:</code> keys</td>
+              </tr>
+              <tr>
+                <td class="left"><b>Non-Permadeath client raids with Permadeath host</b></td>
+                <td class="left" style="color:var(--green)"><b>Counts normally</b> — clients can take point &amp; carry safely</td>
+                <td class="left" style="color:var(--green)"><b>Never at risk</b> (local profile isn't Permadeath)</td>
+                <td class="left" style="color:var(--accent)"><b>Still earns the Steam achievement!</b> <code>HostsPermadeathRun()</code> only checks the Host's flag</td>
+              </tr>
+              <tr>
+                <td class="left"><b>Permadeath client dies in a non-Permadeath host's lobby</b></td>
+                <td class="left" style="color:var(--muted)">N/A (not a Permadeath host)</td>
+                <td class="left" style="color:var(--red)"><b>Wiped / Deleted</b> — <code>NoteLocalDeath()</code> checks your own profile</td>
+                <td class="left" style="color:var(--muted)">Not tracked (host isn't on a Permadeath profile)</td>
+              </tr>
+              <tr>
+                <td class="left"><b>Switching who hosts mid-campaign</b></td>
+                <td class="left" style="color:var(--yellow)">New host starts from their own save's progress</td>
+                <td class="left" style="color:var(--green)">Safe</td>
+                <td class="left" style="color:var(--yellow)"><b>Does not transfer</b> — same player must host on the same Permadeath profile</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   </section>
