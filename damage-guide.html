@@ -461,6 +461,25 @@
           <li><b>Difficulty (0–3 / Realistic / Tier 1):</b> <b>0 effect</b> on HP, armor, or bullet damage. Only scales bot reaction time (<code>0.5–1.5s</code> down to <code>0.13–0.175s</code>), aim speed (up to <code>2×</code> on Tier 1), accuracy (<code>0.25 → 1.00</code>), and kill-shot grouping.</li>
         </ul>
       </div>
+
+      <div class="card">
+        <h2>Scopes, Zeroing &amp; BDC</h2>
+        <ul>
+          <li><b>Uncalibrated Reticles:</b> Bullet drop uses real G1/G7 Mach drag + gravity, but scope FOV scales with your <b>Camera/ADS FOV</b> and lens screen height while <code>ReticleScale</code> is an arbitrary per-scope texture scale. Reticle hash marks are <b>not</b> true MIL/MOA or caliber BDC—learn holds per optic + FOV + ammo.</li>
+          <li><b>Zeroing (<code>PageUp</code> / <code>PageDown</code>):</b> Raw angular clicks (<code>0.01° ≈ 0.6 MOA ≈ 1.75 cm @ 100 m</code> per click, max <code>300</code>), <b>not</b> meters.</li>
+          <li><b>Silent Persistence:</b> <code>AssignSavedZero</code> saves your dialed offset per optic/weapon with <b>no HUD readout</b>—count clicks if you dial.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2>Permadeath &amp; Co-op Rules</h2>
+        <ul>
+          <li><b>Profile-Scoped:</b> Flagged per Cerberus Profile (laptop certificate). Only live PvE ops count (not Op Room/Tutorial/PvP).</li>
+          <li><b>Anti-Alt+F4 &amp; Restart Lock:</b> Death immediately writes <code>CerberusPermadeathPending</code> and locks <b>Restart Operation</b>. Custom profiles are <b>deleted</b>; Default profile progression is <b>wiped</b>.</li>
+          <li><b>Multiplayer:</b> Teammate deaths never wipe your local profile. For co-op achievements (all active ops except COP Cobra), the <b>Host's</b> Permadeath save tracks each surviving client by SteamID (<code>permadeathMate:</code>).</li>
+          <li><b>Co-op Quirks:</b> Same host must host across sessions (if the <b>host</b> dies, everyone's host-stored co-op tracker resets). Non-Permadeath clients can raid with a Permadeath host to carry—and even earn the achievement if they survive every op without risking their own profile.</li>
+        </ul>
+      </div>
     </div>
   </section>
 

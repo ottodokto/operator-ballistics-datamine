@@ -416,7 +416,30 @@ OPERATOR uses **Quantum Console**. Run `man <command>` in-game to inspect exact 
 
 ---
 
-## 12. Re-Extracting Data After a Game Update
+## 12. Scope Reticles, BDC & Zeroing (`UltimateScopes`, `ScopeZero`, `ADS_Zeroing`)
+
+- **Real ballistic drop, uncalibrated reticles:** `BulletInstance.Travel` uses a genuine G1/G7 Mach drag curve (`speed / 343 m/s` → `BulletDrag.DragCoefficient`) + gravity, but `UltimateScopes.ScopeFOVHelper.ComputeCompensatedScopeFovDeg` computes scope FOV dynamically from the player's **Camera/ADS FOV** and lens screen height (`lensViewportHeight01`), while `ScopeSpecification.ReticleScale` is an arbitrary per-scope texture scale. Reticle hash marks are **not** calibrated to true MIL/MOA or caliber-specific BDC drops, and changing FOV alters their apparent angular subtension.
+- **Zeroing (`ScopeZero` / `ScopeInputSetter`):** Uses raw angular clicks, not meter distances:
+  - Defaults (`ScopeZero..ctor`): `ClicksAdjustment = 0.01°` per click (`≈ 0.175 MIL` / `0.60 MOA` / `~1.75 cm @ 100 m`), `maxAdjustment = 300`, bound to **`PageUp` (`ScopeZeroUp`) / `PageDown` (`ScopeZeroDown`)**.
+  - `ScopeInputSetter.AssignSavedZero` persists your dialed offset per optic/weapon with **no HUD/UI readout** anywhere in the game.
+  - Non-PiP sights (`ADS_Zeroing`) step through discrete authored `adsRot`/`adsPos` entries with the same keys, also with no readout.
+
+---
+
+## 13. Permadeath & Multiplayer Mechanics (`CerberusProfiles`, `Achievements`)
+
+- **Profile-scoped:** Permadeath is a flag on your **Cerberus Profile (laptop logon certificate)** (`CerberusProfile.Permadeath`), counting deaths only in live PvE operations (not Operation Room, Tutorial, or PvP/Simulations).
+- **Anti-Alt+F4 & Restart Lock:** On local death (`Health.ApplyDeath` → `CerberusProfiles.NoteLocalDeath`), the game immediately writes `CerberusPermadeathPending` (processed on next load/Op Room return even if force-closed) and locks **Restart Operation** (`get_RestartLocked`). Custom Permadeath profiles are **deleted**; the Default profile has its mission progression & run keys **wiped**.
+- **Multiplayer rules (`HostsPermadeathRun`, `CreditTeammates`, `NoteTeammateDeath`):**
+  - **Local profiles are independent:** A teammate's death never wipes your profile.
+  - **Host-tracked co-op achievement runs:** When the host is on a Permadeath profile, the host tracks its own run (`permadeathRun:`) and each surviving teammate's run by SteamID (`permadeathMate:<steamId>:`) inside the **host's save file**.
+  - On extraction, only teammates who **extracted alive** receive mission credit. If a teammate dies, only that teammate's `permadeathMate:<steamId>:` tracker is cleared; the host and other survivors keep their runs.
+  - When a teammate completes all active operations except **COP Cobra** on Realistic or Tier 1, the host sends `GameManagerNetwork.TargetPermadeathRunDone` to unlock their Steam achievement (also re-checked on rejoin via `NoteTeammateJoined`).
+  - **Co-op quirks:** (1) The **same host** must host on the same Permadeath profile across sessions; if the **host** dies, the host's profile and all stored `permadeathMate:` trackers are wiped. (2) `HostsPermadeathRun()` only checks the **host's** Permadeath flag—so non-Permadeath teammates can safely take point/carry a Permadeath host (and even earn the Permadeath achievement themselves if they survive every mission without risking their own local profile).
+
+---
+
+## 14. Re-Extracting Data After a Game Update
 
 Reusable .NET 10 extraction tools (`MetaTool`, `GaTool`, `AssetScan`) are stored in `M:\Util\datamining\OPERATOR\` (see `M:\Util\datamining\OPERATOR\README.md`). When OPERATOR updates, re-verify the binary and Unity serialized assets using these exact targets (all in `OPERATOR_Data/` and `GameAssembly.dll`):
 
