@@ -397,8 +397,10 @@ Disassembly of `BulletInstance.Travel` and `BulletInstance.ProcessBullet` confir
 
 OPERATOR uses **Quantum Console**. Run `man <command>` in-game to inspect exact parameter types and overloads. Commands marked `[DEV]` require a developer/playtester SteamID (`DevConsole.HasDevAccess`).
 
-**Commands verified to set `OperationsManager.HasCheated = true` (blocks Steam achievements, Permadeath extraction credit, and best times):**
-- `godmode`, `DemiGodmode`, `ToggleRespawns`, `DebugKillAll`, `DebugKillAllSpecific`, `DebugDestroyAllAi`, `ISR_Add500Missiles`, `spawn-polaris`, `atak-support-refill` (`[DEV]`).
+**How Cheat Detection Works (`OperationsManager.HasCheated`):**
+- **Immediate (`set_NetworkHasCheated(true)` called when executed — cannot be undone until next mission load):** `DebugKillAll`, `DebugKillAllSpecific`, `DebugDestroyAllAi`, `ISR_Add500Missiles`, `spawn-polaris`, `atak-support-refill` (`[DEV]`).
+- **Checked at Extraction (`GameManagerNetwork.CompleteOperation` — flags `HasCheated` right before `CheckAchievements` & `SetEndTimeStats` if still active when you extract):** `godmode`, `DemiGodmode`, `ToggleRespawns` *(except Wave Survival)*, and **`SetBotViewDistanceMultiplier`** *(if `botDistanceMultiplier != 1.0`)*.
+- **Blocked when `EffectiveHasCheated` is true:** Steam mission/Tier 1 achievements (`CheckAchievements`), Permadeath extraction credit (`NoteOperationExtracted`), and personal best times (`SetEndTimeStats`).
 
 ### Health & Player
 - `godmode` / `DemiGodmode` — Full invulnerability / cannot die while still taking damage (flags session as cheated).
