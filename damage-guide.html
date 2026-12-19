@@ -652,6 +652,36 @@
           <li><b>Non-PiP Sights (<code>ADS_Zeroing</code>):</b> Steps through discrete authored <code>adsRot</code> / <code>adsPos</code> entries with the same keys, also with no readout.</li>
         </ul>
       </div>
+
+      <div class="card span-full">
+        <h2>AI Awareness, Suppressors &amp; Noise Ranges (<code>EyesAI</code> / <code>BotBrainStats</code>)</h2>
+        <div class="grid grid-3">
+          <div>
+            <h3>Vision &amp; Darkness</h3>
+            <ul>
+              <li><b>Vision Mask (<code>0x15C1</code>):</b> Blocked by walls (Layer 0), doors (Layer 8), and <b><code>BotVisionBlocker</code> (Layer 10)</b> — which hides you from AI while letting bullets pass straight through.</li>
+              <li><b>Detection Ranges (defaults):</b> <code>DetectionRange = 150 m</code> (scaled by <code>SetBotViewDistanceMultiplier</code>), <b>instant recognition ≤ <code>8.0 m</code></b>, frontal cone <code>20 m / ±30°</code> (max <code>0.45 s</code> reaction), baseline ID time <code>0.40 s</code>, suspicion decay <code>1.5 s</code>.</li>
+              <li><b>Light &amp; Blackouts:</b> <code>EyesAI.LightAt</code> scales vision with lighting; cutting power (<code>BreakerSwitch.blackoutDetectionRange</code>) sharply cuts range for bots without <code>HasNVG</code>.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Gunshots, Suppressors &amp; Footsteps</h3>
+            <ul>
+              <li><b>Gunshots &amp; Suppressors:</b> <code>GunStats.gunshotRange</code> (default <code>40 m</code>, higher on heavy calibers) is scaled by <code>AttachmentMuzzle.ResolveSuppressedAmount</code> (<code>&lt; 1.0</code> when suppressed). Wall/interior separation (Layer 19 <code>InteriorCollider</code>) attenuates sound and widens the bot's uncertainty radius (<code>TryBuildAcousticClue</code>).</li>
+              <li><b>Silent Speed Cutoff:</b> <code>EyesAI.SilentSpeedThreshold = 0.50 m/s</code> — moving slower than <b>0.50 m/s</b> creates <b>zero</b> AI footstep noise.</li>
+              <li><b>Footstep Hearing:</b> Default <code>8.0 m</code> (<b><code>2.0×</code></b> when in combat via <code>CombatHearingMultiplier</code>), scaled by floor surface (<code>0.45×</code> carpet/soft → <code>1.30×</code> gravel/metal/glass).</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Doors, Voice &amp; Alert Behaviors</h3>
+            <ul>
+              <li><b>Doors (<code>DoorSoundPlayed</code>):</b> Opening, closing, or breaking a door broadcasts a <b><code>10.0 m</code></b> noise radius. Alerted bots can watch or <b>blind-fire through doors</b> on footsteps, voice, interactions, or slap-charge placement.</li>
+              <li><b>Player Voice:</b> <code>PlayerVoiceHearingRange = 35.0 m</code> — bots hear player voice/callouts up to 35 m and turn toward them.</li>
+              <li><b>Alert Causes &amp; Comms:</b> <code>SeesEnemy</code>, <code>UnderFire</code> (near-miss bullets trigger <code>ReceiveIncomingFire</code>), <code>HeardGunfire</code> (can rally a <code>GunfireGroup</code>), and <code>ToldByTeam</code> (<code>CommsCooldown = 5.0 s</code>).</li>
+            </ul>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 

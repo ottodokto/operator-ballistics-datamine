@@ -498,7 +498,26 @@ $$
 
 ---
 
-## 15. Re-Extracting Data After a Game Update
+## 15. AI Awareness, Suppressors, Noise Ranges & Alerts (`EyesAI`, `BotBrainStats`, `BrainAI`)
+
+- **Vision (`EyesAI`):**
+  - `DetectionLayerMask = 0x15C1` (Layers `0 Default`, `6 LocalPlayer`, `7 Character`, `8 Door`, **`10 BotVisionBlocker`**, `12 Hitbox`). `BotVisionBlocker` blocks bot sight while letting bullets pass straight through.
+  - Default `BotBrainStats`: `DetectionRange = 150 m` (scaled by `GameManager.botDistanceMultiplier` and darkness/`BreakerSwitch.blackoutDetectionRange` unless `HasNVG`), `ImmediateRecognitionDistance = 8.0 m`, frontal cone `20.0 m / ±30°` (`MaxFrontalReactionSeconds = 0.45 s`), `IdentificationSeconds = 0.40 s`, `SuspicionDecaySeconds = 1.50 s`.
+- **Gunshots & Suppressors (`GunStats`, `AttachmentMuzzle`, `BrainAI.ReactToGunFire`):**
+  - `GunStats.gunshotRange` defaults to `40.0 m` (higher on heavy calibers) and is scaled by `AttachmentMuzzle.ResolveSuppressedAmount` (`1.0` unsuppressed, `< 1.0` suppressed).
+  - `EyesAI.TryBuildAcousticClue` attenuates sound and widens location uncertainty across walls / `InteriorCollider` (Layer 19) boundaries. Hostile gunfire updates `RaidManager.GlobalCombatTimer` and can trigger a `GunfireGroup` response.
+- **Footsteps & Surface Multipliers (`EyesAI.Hearing`, `FootstepSurfaceVolume`):**
+  - **`SilentSpeedThreshold = 0.50 m/s`:** Moving slower than `0.50 m/s` generates **zero** footstep cues to AI.
+  - Default footstep hearing: `8.0 m` (`IndoorHearingRange = 8.0 m`), multiplied by **`2.0×`** (`CombatHearingMultiplier`) when in combat.
+  - Floor surface scales footstep loudness from **`0.45×`** (carpet/soft) up to **`1.30×`** (gravel/metal/glass).
+- **Doors, Voice & Comms (`AlertCause`):**
+  - **Doors (`EyesAI.DoorSoundPlayed`):** Opening, closing, or breaking a door broadcasts a **`10.0 m`** hearing radius. Alerted bots can watch or **blind-fire through doors** on footsteps, voice, door interaction, or slap-charge placement.
+  - **Player Voice:** `PlayerVoiceHearingRange = 35.0 m`.
+  - **Alert Causes:** `SeesEnemy`, `UnderFire` (near-miss bullets trigger `ReceiveIncomingFire`), `HeardGunfire`, and `ToldByTeam` (`EyesAI.CommsCooldown = 5.0 s`).
+
+---
+
+## 16. Re-Extracting Data After a Game Update
 
 Reusable .NET 10 extraction tools (`MetaTool`, `GaTool`, `AssetScan`) are stored in `M:\Util\datamining\OPERATOR\` (see `M:\Util\datamining\OPERATOR\README.md`). When OPERATOR updates, re-verify the binary and Unity serialized assets using these exact targets (all in `OPERATOR_Data/` and `GameAssembly.dll`):
 
