@@ -2188,7 +2188,8 @@ renderWeight();
   LEVEL_MAPS.forEach(m => {
     const opt = document.createElement('option');
     opt.value = m.id;
-    opt.textContent = m.label + (m.img ? '' : ' [Grid]');
+    const isTopo = m.summary && m.summary.startsWith('Topographic');
+    opt.textContent = m.label + (isTopo ? ' [Topo]' : '');
     sel.appendChild(opt);
   });
 
@@ -2268,8 +2269,8 @@ renderWeight();
       }
     }
 
-    // Draw order: triggers -> exfils -> infils -> breakers -> vehicles/objectives
-    const order = { trigger: 1, exfil: 2, infil: 3, breaker: 4, vehicle: 5, objective: 6, reinf_spawn: 6 };
+    // Draw order: triggers -> infils -> exfils -> breakers -> vehicles/objectives (so exfils stay clickable/clear when sharing coords with infils)
+    const order = { trigger: 1, infil: 2, exfil: 3, breaker: 4, vehicle: 5, objective: 6, reinf_spawn: 6 };
     const sorted = [...m.items].sort((a,b) => (order[a.kind]||9) - (order[b.kind]||9));
 
     sorted.forEach((it, idx) => {

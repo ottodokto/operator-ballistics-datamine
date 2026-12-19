@@ -526,7 +526,7 @@ $$
   - **Exfil Zones (`15 s`):** `WestBoat_ExfilZone` (`X=-94.2, Z=163.9`, `11.2 × 16.8 m`, yaw `120.2°`) and `SouthBoat_ExfilZone` (`X=136.5, Z=-149.3`, `14.7 × 22.0 m`, yaw `0.2°`).
 - **Georeferenced Tactical Maps (`AtakPhone.AtakMapAsset` + `CerberusMapData.WorldToImage`):**
   - The game ships 11 baked `2048×2048` DXT1 overhead ATAK satellite textures in `resources.assets` (`WorldSize` aspect ratio `1.467:1`), projected via `u = (x - (WorldCenter.x - 0.5*WorldSize.x)) / WorldSize.x`, `v = (z - (WorldCenter.y - 0.5*WorldSize.y)) / WorldSize.y`.
-  - All 11 satellite maps + 4 coordinate-grid maps (Armenia, Mexico Depot, COP Cobra, Syria Compound) are plotted with exact Unity `Transform` & `BoxCollider` bounds for Exfils, Reinforcement Triggers, Enemy Vehicles, Objectives, Power Breakers, and Player Infil clusters in `damage-guide.html` (Level Intel tab) and `maps/maps-data.js`.
+  - All 11 satellite maps + 4 shaded-relief topographic elevation maps rendered from Unity `TerrainData` heightmaps (Armenia, Mexico Depot, COP Cobra, Syria Compound) are plotted with exact Unity `Transform` & `BoxCollider` bounds for Exfils, Reinforcement Triggers, Enemy Vehicles, Objectives, Power Breakers, and Player Infil clusters in `damage-guide.html` (Level Intel tab) and `maps/maps-data.js`.
 - **Map-Specific Vehicles, Reinforcements & Power Breakers:**
   - **L04 / L05 (Suburb):** `1× PowerBox` (`BreakerSwitch`).
   - **L10 (Darkwaters Night):** `1× PowerBox_V2`.
