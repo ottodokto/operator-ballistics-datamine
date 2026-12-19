@@ -471,7 +471,29 @@ OPERATOR uses **Quantum Console**. Run `man <command>` in-game to inspect exact 
 
 ---
 
-## 14. Re-Extracting Data After a Game Update
+## 14. Weight, Movement Speed, Stamina & Fall Damage (`MasterController`)
+
+Values verified from `MasterController.GetWeightSpeedMultiplier`, `GetWeightFallDamageMultiplier`, `UpdateSprintStamina`, and the shipped Player prefab (`sharedassets1.assets`, `pid=59901`):
+
+- **Base speeds (Player prefab):** Walk `1.35 m/s`, Jog `3.20 m/s`, Sprint `3.95 m/s`, High-Ready Sprint `4.25 m/s` (`basePlayerWeight = 0.0 kg`).
+- **Continuous speed scaling (no discrete speed tiers below 60 kg):**
+
+$$
+m_{\text{speed}}(W) = 1 - 0.40 \cdot \operatorname{clamp}\!\left(\frac{W}{120},\; 0,\; 1\right)
+$$
+
+  Every `10 kg` reduces movement speed linearly by **`3.33%`**, capping at **`-40%` (`60%` speed)** at `maxWeight = 120 kg`.
+- **Hard movement cutoffs:**
+  - **`< 60 kg`:** Full movement (Walk, Jog, Sprint, High-Ready Sprint).
+  - **`60 – 80 kg` (`noSprintWeight = 60`):** **Sprint disabled** (Jog & Walk only).
+  - **`>= 80 kg` (`noJogWeight = 80`):** **Jog & Sprint disabled** (Walk only).
+- **Sprint stamina:** Base drain `0.05/s` (20 s sprint at 0 kg), scaling up to `1.5×` at `120 kg`; recovery `0.08/s` (12.5 s full); `5.0 s` depletion delay (scales up to `60 s` on repeated depletions); `10%` threshold to resume sprint.
+- **Fall damage multiplier (`weightFallDamageCurve`):** `5 kg → 0.4×`, `10 kg → 0.8×`, `15 kg → 1.0×`, `20 kg → 1.5×`, `25 kg → 2.0×`, `30 kg → 3.0×`, `40 kg → 4.0×`, `50 kg → 5.0×`, `100 kg → 10.0×`.
+- **What counts (`CalculateTotalWeight`):** All 4 weapon slots (+ attachments), all rig magazines (`Magazine.get_Weight`), and equipped gear/vest plates (IIIA `2.0`, III `3.5`, III+ `5.0`, IV `7.0`).
+
+---
+
+## 15. Re-Extracting Data After a Game Update
 
 Reusable .NET 10 extraction tools (`MetaTool`, `GaTool`, `AssetScan`) are stored in `M:\Util\datamining\OPERATOR\` (see `M:\Util\datamining\OPERATOR\README.md`). When OPERATOR updates, re-verify the binary and Unity serialized assets using these exact targets (all in `OPERATOR_Data/` and `GameAssembly.dll`):
 

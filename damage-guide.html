@@ -140,6 +140,7 @@
     <button data-tab="helmets">Armor &amp; Level Enemies</button>
     <button data-tab="explosives">Explosives &amp; Breaching</button>
     <button data-tab="mechanics">Mechanics &amp; Formulas</button>
+    <button data-tab="weight">Weight &amp; Mobility</button>
     <button data-tab="permadeath">Permadeath</button>
     <button data-tab="console">Console Commands</button>
   </nav>
@@ -649,6 +650,73 @@
           <li><b>Zeroing (<code>PageUp</code> / <code>PageDown</code>):</b> Raw angular clicks ($0.01^\circ \approx 0.175\text{ MIL} \approx 0.60\text{ MOA} \approx 1.75\text{ cm @ }100\text{ m}$, max $300$), <b>not</b> meters.</li>
           <li><b>Silent Persistence:</b> <code>AssignSavedZero</code> saves your dialed offset per optic/weapon with <b>no HUD readout</b>—count clicks if you dial.</li>
           <li><b>Non-PiP Sights (<code>ADS_Zeroing</code>):</b> Steps through discrete authored <code>adsRot</code> / <code>adsPos</code> entries with the same keys, also with no readout.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4B: WEIGHT & MOBILITY -->
+  <section id="tab-weight" class="tab">
+    <div class="grid grid-2">
+      <div class="card">
+        <h2>Interactive Weight &amp; Speed Calculator</h2>
+        <p style="color:var(--muted);font-size:12.5px;margin-top:0;">Uses exact serialized values from the shipped Player prefab (<code>MasterController</code>, <code>sharedassets1.assets</code>) and <code>GetWeightSpeedMultiplier()</code>.</p>
+        <label>Total Carried Weight: <span id="wtSliderVal" class="mono" style="color:var(--accent);">25.0 kg</span></label>
+        <input type="range" id="wtSlider" min="0" max="125" step="0.5" value="25">
+        <div class="filters" style="margin-top:10px;">
+          <button class="preset-btn" onclick="setWt(12)">Light CQB (12 kg)</button>
+          <button class="preset-btn" onclick="setWt(25)">Standard Kit (25 kg)</button>
+          <button class="preset-btn" onclick="setWt(45)">Heavy / Lvl IV (45 kg)</button>
+          <button class="preset-btn" onclick="setWt(60)">No-Sprint Cutoff (60 kg)</button>
+          <button class="preset-btn" onclick="setWt(80)">Walk-Only Cutoff (80 kg)</button>
+          <button class="preset-btn" onclick="setWt(120)">Max Penalty (120 kg)</button>
+        </div>
+
+        <div class="stat-pills" id="wtPills" style="margin-top:14px;"></div>
+        <div id="wtStatusBanner" class="note" style="margin-top:12px;"></div>
+
+        <h3>Exact Formulas (<code>MasterController</code>)</h3>
+        <div class="math-box">
+          $$m_{\text{speed}}(W) = 1 - 0.40 \cdot \operatorname{clamp}\!\left(\frac{W}{120},\; 0,\; 1\right)$$
+          $$r_{\text{drain}}(W) = 0.05 \cdot \operatorname{lerp}\!\left(1.0,\; 1.5,\; \operatorname{clamp}\!\left(\frac{W}{120},\; 0,\; 1\right)\right)$$
+        </div>
+        <p style="font-size:12.5px;color:var(--muted);">There are <b>no discrete speed tiers</b> below 60 kg—speed scales smoothly and linearly (<b>−3.33% per 10 kg</b>, capping at <b>−40%</b> at 120 kg), with two hard movement cutoffs at <b>60 kg</b> (no sprint) and <b>80 kg</b> (no jog).</p>
+      </div>
+
+      <div class="card">
+        <h2>Weight Thresholds &amp; Movement Speeds</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="left">Weight Bracket</th>
+                <th>Speed Mult</th>
+                <th>Walk</th>
+                <th>Jog</th>
+                <th>Sprint</th>
+                <th>High-Ready Sprint</th>
+                <th>Fall Dmg×</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td class="left"><b>0 kg</b> (Unloaded)</td><td class="mono" style="color:var(--green)">100.0%</td><td class="mono">1.35 m/s</td><td class="mono">3.20 m/s</td><td class="mono">3.95 m/s</td><td class="mono">4.25 m/s</td><td class="mono">0.4×</td></tr>
+              <tr><td class="left"><b>15 kg</b> (Light)</td><td class="mono" style="color:var(--green)">95.0%</td><td class="mono">1.28 m/s</td><td class="mono">3.04 m/s</td><td class="mono">3.75 m/s</td><td class="mono">4.04 m/s</td><td class="mono">1.0×</td></tr>
+              <tr><td class="left"><b>30 kg</b> (Medium)</td><td class="mono" style="color:var(--green)">90.0%</td><td class="mono">1.22 m/s</td><td class="mono">2.88 m/s</td><td class="mono">3.56 m/s</td><td class="mono">3.83 m/s</td><td class="mono">3.0×</td></tr>
+              <tr><td class="left"><b>45 kg</b> (Heavy)</td><td class="mono" style="color:var(--yellow)">85.0%</td><td class="mono">1.15 m/s</td><td class="mono">2.72 m/s</td><td class="mono">3.36 m/s</td><td class="mono">3.61 m/s</td><td class="mono">4.5×</td></tr>
+              <tr><td class="left"><b>60 kg</b> (<code>noSprintWeight</code>)</td><td class="mono" style="color:var(--orange)">80.0%</td><td class="mono">1.08 m/s</td><td class="mono">2.56 m/s</td><td class="mono" style="color:var(--red)">Blocked</td><td class="mono" style="color:var(--red)">Blocked</td><td class="mono">6.0×</td></tr>
+              <tr><td class="left"><b>80 kg</b> (<code>noJogWeight</code>)</td><td class="mono" style="color:var(--red)">73.3%</td><td class="mono">0.99 m/s</td><td class="mono" style="color:var(--red)">Blocked</td><td class="mono" style="color:var(--red)">Blocked</td><td class="mono" style="color:var(--red)">Blocked</td><td class="mono">8.0×</td></tr>
+              <tr><td class="left"><b>120 kg+</b> (<code>maxWeight</code>)</td><td class="mono" style="color:var(--red)">60.0% (min)</td><td class="mono">0.81 m/s</td><td class="mono" style="color:var(--red)">Blocked</td><td class="mono" style="color:var(--red)">Blocked</td><td class="mono" style="color:var(--red)">Blocked</td><td class="mono">10.0×</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 style="margin-top:16px;">What Counts Toward <code>totalWeight</code></h3>
+        <ul>
+          <li><b>All 4 weapon slots</b> (<code>AddWeaponWeight</code>: Primary, SecondPrimary, Secondary, SpecialPurpose + attachments)</li>
+          <li><b>All rig magazines</b> (<code>Magazine.get_Weight</code> — empties weigh less than loaded mags)</li>
+          <li><b>Equipped character gear &amp; vest plates:</b> None <code>0.0</code> | IIIA <code>2.0</code> | III <code>3.5</code> | III+ <code>5.0</code> | IV <code>7.0</code></li>
+          <li><b>Fall Damage Curve (<code>weightFallDamageCurve</code>):</b> Non-linearly punished! Jumping down at <code>30 kg</code> deals <b>3×</b> fall damage and <code>50 kg</code> deals <b>5×</b> fall damage compared to <code>15 kg</code> (<code>1.0×</code>).</li>
+          <li><b>Sprint Stamina:</b> Base drain <code>0.05/s</code> (20 s sprint at 0 kg), recovery <code>0.08/s</code> (12.5 s full), depletion lockout delay <code>5.0 s</code> (scales up to <code>60 s</code> on repeated depletions), min stamina to re-sprint <code>10%</code>.</li>
         </ul>
       </div>
     </div>
@@ -1891,6 +1959,54 @@ function drawVelChart(series, maxRange) {
   document.getElementById(id).addEventListener('change', renderCompare);
 });
 loadComparePreset('meta');
+
+// ============================================================
+// TAB 4B: WEIGHT & MOBILITY CALCULATOR
+// ============================================================
+const FALL_CURVE = [[5,0.4],[10,0.8],[15,1.0],[20,1.5],[25,2.0],[30,3.0],[40,4.0],[50,5.0],[100,10.0]];
+function evalFallCurve(w) {
+  if (w <= FALL_CURVE[0][0]) return FALL_CURVE[0][1];
+  for (let i = 1; i < FALL_CURVE.length; i++) {
+    if (w <= FALL_CURVE[i][0]) {
+      const t = (w - FALL_CURVE[i-1][0]) / (FALL_CURVE[i][0] - FALL_CURVE[i-1][0]);
+      return FALL_CURVE[i-1][1] + t * (FALL_CURVE[i][1] - FALL_CURVE[i-1][1]);
+    }
+  }
+  return FALL_CURVE[FALL_CURVE.length - 1][1];
+}
+function setWt(v) { document.getElementById('wtSlider').value = v; renderWeight(); }
+function renderWeight() {
+  const w = +document.getElementById('wtSlider').value;
+  document.getElementById('wtSliderVal').textContent = w.toFixed(1) + ' kg';
+  const frac = clamp(w / 120.0, 0, 1);
+  const mult = 1.0 - 0.40 * frac;
+  const walk = 1.35 * mult, jog = 3.20 * mult, sprint = 3.95 * mult, sprintHR = 4.25 * mult;
+  const canSprint = w < 60.0, canJog = w < 80.0;
+  const drainRate = 0.05 * (1.0 + 0.50 * frac);
+  const sprintSec = canSprint ? (1.0 / drainRate) : 0;
+  const fallMult = evalFallCurve(w);
+
+  document.getElementById('wtPills').innerHTML = [
+    ['Speed Mult', `<span style="color:${mult>=0.85?'var(--green)':mult>=0.75?'var(--yellow)':'var(--red)'}">${(mult*100).toFixed(1)}%</span>`],
+    ['Walk', walk.toFixed(2) + ' m/s'],
+    ['Jog', canJog ? jog.toFixed(2) + ' m/s' : '<span style="color:var(--red)">Blocked</span>'],
+    ['Sprint', canSprint ? sprint.toFixed(2) + ' m/s' : '<span style="color:var(--red)">Blocked</span>'],
+    ['High-Ready Sprint', canSprint ? sprintHR.toFixed(2) + ' m/s' : '<span style="color:var(--red)">Blocked</span>'],
+    ['Max Sprint Time', canSprint ? sprintSec.toFixed(1) + ' s' : '<span style="color:var(--red)">0 s</span>'],
+    ['Fall Damage Mult', `<span style="color:${fallMult<=1.5?'var(--green)':fallMult<=3.5?'var(--yellow)':'var(--red)'}">${fallMult.toFixed(2)}×</span>`]
+  ].map(([k,v]) => `<div class="pill"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+
+  const banner = document.getElementById('wtStatusBanner');
+  if (!canJog) {
+    banner.innerHTML = `<b style="color:var(--red)">OVERENCUMBERED (≥ 80 kg — Walk Only):</b> Both <b>Sprint</b> and <b>Jog</b> are disabled. Drop below 80 kg to jog, or below 60 kg to sprint.`;
+  } else if (!canSprint) {
+    banner.innerHTML = `<b style="color:var(--orange)">HEAVY (60–80 kg — No Sprint):</b> Sprinting is disabled (<code>noSprintWeight = 60 kg</code>). You can still jog at <b>${jog.toFixed(2)} m/s</b>.`;
+  } else {
+    banner.innerHTML = `<b style="color:var(--green)">FULL MOBILITY (&lt; 60 kg):</b> All movement modes available. Current penalty is <b>-${((1-mult)*100).toFixed(1)}%</b> speed, and fall damage is scaled by <b>${fallMult.toFixed(2)}×</b>.`;
+  }
+}
+document.getElementById('wtSlider').addEventListener('input', renderWeight);
+renderWeight();
 </script>
 </body>
 </html>
