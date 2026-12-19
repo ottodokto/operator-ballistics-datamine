@@ -517,7 +517,27 @@ $$
 
 ---
 
-## 16. Re-Extracting Data After a Game Update
+## 16. Level-Specific Mechanics & Tactical Intel (`RaidManager`, `aiReinforcement`, `VehicleAI`, `BreakerSwitch`)
+
+- **L03 — Violence Of Action (Mykolaiv Oblast, Ukraine) — BTR-82A:**
+  - **NOT on a timer:** `RaidManager` has `hasReinforcements = true` and **`timedBackup = false`** (the `60–600 s` timer is inactive).
+  - Triggered by **either** entering the map's **`ReinforcementTrigger`** collider (`OnTriggerEnter` → `aiReinforcement.CMD_StartReinforcement`) **or** dropping live AI count to **`≤ 5`** (`minAIBackupAmount = 5`).
+  - Spawns the **BTR-82A** (`VehicleAI` + `VehicleHealth`) and its dismount `ReinforcementBots` squad. Exfil timer: `15 s`.
+- **Map-Specific Vehicles, Reinforcements & Power Breakers:**
+  - **L04 / L05 (Suburb):** `1× PowerBox` (`BreakerSwitch`).
+  - **L10 (Darkwaters Night):** `1× PowerBox_V2`.
+  - **L16 (Afghanistan V2 Day):** `3× Hilux Technical Dshk` (Night `L17` has 0).
+  - **L19 / L25 (Armenia Day/Night):** `AI Reinforcements` + destructible `2× AA Battery` & `DodgyPackage` objectives (`VehicleHealth`).
+  - **L20 / L24 (Afghan Urban):** `4× Hilux Technical Dshk`.
+  - **L21 / L23 (Mexico Depot):** `2× Hilux Technical Dshk`.
+  - **L22 / L29 (Afghan Compounds):** `6× Hilux Technical Dshk` (Day) / `2×` + `7× PowerBox_V2` (Night); `10 s` exfil.
+  - **L26 (COP Cobra):** Base defense (`~300 PAX`), excluded from Permadeath achievement runs.
+  - **L27 / L28 (Syria Compound):** `3× Hilux Technical Dshk` (Day & Night) + `4× PowerBox_V2` (Night `L28`).
+  - **L30 (Ukraine Urban WIP):** `3× Hilux Technical Dshk`.
+
+---
+
+## 17. Re-Extracting Data After a Game Update
 
 Reusable .NET 10 extraction tools (`MetaTool`, `GaTool`, `AssetScan`) are stored in `M:\Util\datamining\OPERATOR\` (see `M:\Util\datamining\OPERATOR\README.md`). When OPERATOR updates, re-verify the binary and Unity serialized assets using these exact targets (all in `OPERATOR_Data/` and `GameAssembly.dll`):
 

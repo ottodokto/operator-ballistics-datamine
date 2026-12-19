@@ -138,6 +138,7 @@
     <button data-tab="compare">Compare &amp; Ballistics</button>
     <button data-tab="table">All Ammo Table</button>
     <button data-tab="helmets">Armor &amp; Level Enemies</button>
+    <button data-tab="levels">Level Intel</button>
     <button data-tab="explosives">Explosives &amp; Breaching</button>
     <button data-tab="mechanics">Mechanics &amp; Formulas</button>
     <button data-tab="weight">Weight &amp; Mobility</button>
@@ -490,6 +491,68 @@
             <tbody id="helmetCompBody"></tbody>
           </table>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3B: LEVEL INTEL -->
+  <section id="tab-levels" class="tab">
+    <div class="grid grid-2" style="margin-bottom:16px;">
+      <div class="card">
+        <h2>L03 Violence Of Action — BTR-82A Trigger Mechanics</h2>
+        <div class="note">
+          <b>Not on a timer!</b> In <code>level3</code>'s <code>RaidManager</code>, <code>hasReinforcements = true</code> but <b><code>timedBackup = false</code></b> (the <code>60–600s</code> timer field is inactive).
+        </div>
+        <ul>
+          <li><b>Trigger 1 (Zone):</b> Crossing the map's <code>ReinforcementTrigger</code> collider (<code>OnTriggerEnter</code> → <code>aiReinforcement.CMD_StartReinforcement</code>).</li>
+          <li><b>Trigger 2 (Kill Count):</b> Dropping live AI count to <b><code>≤ 5</code></b> (<code>minAIBackupAmount = 5</code>).</li>
+          <li><b>What Spawns:</b> Drives in the <b>BTR-82A</b> (<code>VehicleAI</code> + <code>VehicleHealth</code>) and dismounts its <code>ReinforcementBots</code> squad.</li>
+          <li><b>Exfil Timer:</b> <code>15 s</code> • <b>Intel:</b> HVI Doc, HVI Phone, Walkie.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2>Map-Wide Mechanics (Vehicles, Breakers &amp; Reinforcements)</h2>
+        <ul>
+          <li><b><code>BreakerSwitch</code> (Power Boxes):</b> Cutting power activates <code>BreakerSwitch.blackoutDetectionRange</code>, sharply reducing vision range for bots without <code>HasNVG</code> (present on Suburb, Darkwaters Night, Syria Night, and Afghan Compounds Night).</li>
+          <li><b><code>VehicleAI</code> (Technicals / BTR):</b> Gunner turrets use their own <code>VehicleAI</code> detection &amp; burst logic and take damage via <code>VehicleHealth</code> (scaled by <code>Bullet.VehicleDamage</code> / M72 LAW).</li>
+          <li><b>Destructible Objectives:</b> Armenia Day/Night uses <code>VehicleHealth</code> on its <b>AA Batteries</b> &amp; <b>Dodgy Package</b> targets.</li>
+          <li><b>COP Cobra (L26):</b> Explicitly excluded from both Realistic &amp; Tier 1 Permadeath achievement runs.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>All PvE Levels — Vehicles, Reinforcements, Breakers &amp; Objectives</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="left">Level #</th>
+              <th class="left">Map / Location</th>
+              <th class="left">Max Armor</th>
+              <th class="left">Enemy Vehicles</th>
+              <th class="left">Reinforcements / Triggers</th>
+              <th class="left">Power Breakers</th>
+              <th class="left">Notes / Objectives</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td class="left mono">L03</td><td class="left"><b>Violence Of Action</b><br><span style="color:var(--muted);font-size:11px;">Mykolaiv Oblast, Ukraine</span></td><td class="left" style="color:var(--accent)">Spetsnaz III+ / IIIA Head &amp; Arms</td><td class="left" style="color:var(--red)"><b>1× BTR-82A</b></td><td class="left"><code>ReinforcementTrigger</code> zone OR <b>≤5 bots</b> (<code>timedBackup = false</code>)</td><td class="left" style="color:var(--muted)">None</td><td class="left">15s exfil; HVI Doc, HVI Phone, Walkie</td></tr>
+            <tr><td class="left mono">L04 / L05</td><td class="left"><b>Suburb / Cleanhouse</b><br><span style="color:var(--muted);font-size:11px;">Connecticut, USA</span></td><td class="left">Chest III &amp; IIA</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--green)"><b>1× PowerBox</b> (Day &amp; Night)</td><td class="left">CQB house clear; breaker cuts house lights</td></tr>
+            <tr><td class="left mono">L09 / L10</td><td class="left"><b>Darkwaters V2</b><br><span style="color:var(--muted);font-size:11px;">Off Coast of Somalia</span></td><td class="left" style="color:var(--green)">Unarmored</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--green)"><b>1× PowerBox</b> (Night L10)</td><td class="left">Maritime VBSS; Gulf of Aden #1</td></tr>
+            <tr><td class="left mono">L14 / L15</td><td class="left"><b>Georgia 1</b><br><span style="color:var(--muted);font-size:11px;">Adjara Province, Georgia</span></td><td class="left">Chest III &amp; IIIA</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left">South Caucasus #1</td></tr>
+            <tr><td class="left mono">L16 / L17</td><td class="left"><b>Afghanistan V2</b><br><span style="color:var(--muted);font-size:11px;">Kandahar Province</span></td><td class="left" style="color:var(--red)">Unarmored / IIA; <b>Khalil HVT IV</b></td><td class="left" style="color:var(--yellow)"><b>3× DShK Hilux</b> (Day L16 only)</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left">15s exfil; TEU + 3× Walkies; 20k BotVisionBlockers</td></tr>
+            <tr><td class="left mono">L19 / L25</td><td class="left"><b>Armenia</b><br><span style="color:var(--muted);font-size:11px;">Lori Province, Armenia</span></td><td class="left">BOSTOK III / Cold Ins. III</td><td class="left" style="color:var(--muted)">None (Static AA)</td><td class="left" style="color:var(--yellow)"><b>AI Reinforcements</b> (Day &amp; Night)</td><td class="left" style="color:var(--muted)">None</td><td class="left">15s exfil; Destroy <b>2× AA Batteries</b> + Dodgy Package + intel</td></tr>
+            <tr><td class="left mono">L20 / L24</td><td class="left"><b>Afghan Urban</b><br><span style="color:var(--muted);font-size:11px;">Kabul Streets</span></td><td class="left">Unarmored / IIA</td><td class="left" style="color:var(--yellow)"><b>4× DShK Hilux</b> (Day &amp; Night)</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left">Middle East #2; dense urban sightlines</td></tr>
+            <tr><td class="left mono">L21 / L23</td><td class="left"><b>Mexico Depot</b><br><span style="color:var(--muted);font-size:11px;">Sinaloa Highlands</span></td><td class="left">Cartel IIA</td><td class="left" style="color:var(--yellow)"><b>2× DShK Hilux</b> (Day &amp; Night)</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left">Mexico #1</td></tr>
+            <tr><td class="left mono">L22 / L29</td><td class="left"><b>Afghan Compounds</b><br><span style="color:var(--muted);font-size:11px;">Logar Province</span></td><td class="left">Unarmored / IIA</td><td class="left" style="color:var(--yellow)"><b>6× DShK Hilux</b> (Day) / <b>2×</b> (Night)</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--green)"><b>7× PowerBox</b> (Night L29)</td><td class="left">10s exfil; large multi-compound intel sweep</td></tr>
+            <tr><td class="left mono">L26</td><td class="left"><b>Afghan Base (COP Cobra)</b><br><span style="color:var(--muted);font-size:11px;">COP Cobra, Afghanistan</span></td><td class="left">Unarmored / IIA</td><td class="left" style="color:var(--muted)">None</td><td class="left">Base defense (~300 PAX)</td><td class="left" style="color:var(--muted)">None</td><td class="left">Excluded from Permadeath achievement runs</td></tr>
+            <tr><td class="left mono">L27 / L28</td><td class="left"><b>Syria Compound</b><br><span style="color:var(--muted);font-size:11px;">Deir ez-Zor, Eastern Syria</span></td><td class="left">ISIS / Standard IIA</td><td class="left" style="color:var(--yellow)"><b>3× DShK Hilux</b> (Day &amp; Night)</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--green)"><b>4× PowerBox</b> (Night L28)</td><td class="left">15s exfil; heavy intel sweep (laptops/drives/photos)</td></tr>
+            <tr><td class="left mono">L30</td><td class="left"><b>Ukraine Urban (WIP)</b><br><span style="color:var(--muted);font-size:11px;">Donetsk, Ukraine</span></td><td class="left">BOSTOK III</td><td class="left" style="color:var(--yellow)"><b>3× DShK Hilux</b></td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left">15s exfil; WIP scene</td></tr>
+            <tr><td class="left mono">L32 / L33 / L34</td><td class="left"><b>Mexico House / Jungle / Oil Tanker (WIP)</b></td><td class="left">Cartel IIA / Unarmored</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left">Infantry-only WIP maps</td></tr>
+          </tbody>
+        </table>
       </div>
     </div>
   </section>
