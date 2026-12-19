@@ -502,7 +502,8 @@ $$
 
 - **Vision (`EyesAI`):**
   - `DetectionLayerMask = 0x15C1` (Layers `0 Default`, `6 LocalPlayer`, `7 Character`, `8 Door`, **`10 BotVisionBlocker`**, `12 Hitbox`). `BotVisionBlocker` blocks bot sight while letting bullets pass straight through.
-  - Default `BotBrainStats`: `DetectionRange = 150 m` (scaled by `GameManager.botDistanceMultiplier` and darkness/`BreakerSwitch.blackoutDetectionRange` unless `HasNVG`), `ImmediateRecognitionDistance = 8.0 m`, frontal cone `20.0 m / ±30°` (`MaxFrontalReactionSeconds = 0.45 s`), `IdentificationSeconds = 0.40 s`, `SuspicionDecaySeconds = 1.50 s`.
+  - Default `BotBrainStats`: `DetectionRange = 150 m` (scaled by `GameManager.botDistanceMultiplier` and darkness/`BreakerSwitch.blackoutDetectionRange` unless `HasNVG`, which forces `EyesAI.LightOn = 1.0`), `ImmediateRecognitionDistance = 8.0 m`, frontal cone `20.0 m / ±30°` (`MaxFrontalReactionSeconds = 0.45 s`), `IdentificationSeconds = 0.40 s`, `SuspicionDecaySeconds = 1.50 s`.
+  - **Flashlights & Lasers:** **AI do NOT detect player weapon flashlights, visible lasers, or IR lasers/illuminators.** `LaserLightSystem` and `AttachmentLight` are purely rendering components with zero references from `EyesAI` or `BrainAI`; `EyesAI.LightAt` only samples static map light volumes and `GameModeBase.DefaultLightLevel`.
 - **Gunshots & Suppressors (`GunStats`, `AttachmentMuzzle`, `BrainAI.ReactToGunFire`):**
   - `GunStats.gunshotRange` defaults to `40.0 m` (higher on heavy calibers) and is scaled by `AttachmentMuzzle.ResolveSuppressedAmount` (`1.0` unsuppressed, `< 1.0` suppressed).
   - `EyesAI.TryBuildAcousticClue` attenuates sound and widens location uncertainty across walls / `InteriorCollider` (Layer 19) boundaries. Hostile gunfire updates `RaidManager.GlobalCombatTimer` and can trigger a `GunfireGroup` response.

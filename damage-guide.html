@@ -503,8 +503,12 @@
           <h2 style="margin:0;">Interactive Tactical Level Map (ATAK Georeferenced)</h2>
           <div style="font-size:12px;color:var(--muted);margin-top:2px;">Exact <code>WorldToImage</code> projection from <code>AtakMapAsset</code> + Unity scene <code>Transform</code> &amp; <code>BoxCollider</code> bounds. Click any level row below to jump to its map.</div>
         </div>
-        <div style="min-width:290px;">
-          <select id="lvlMapSelect" style="margin:0;width:100%;"></select>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <div class="btn-group" id="lvlBaseLayerBtns" style="margin:0;">
+            <button id="btnBaseAtak" class="active" data-layer="img" style="padding:5px 10px;font-size:12px;">Official ATAK</button>
+            <button id="btnBaseTopo" data-layer="topo" style="padding:5px 10px;font-size:12px;">Terrain Topo</button>
+          </div>
+          <select id="lvlMapSelect" style="margin:0;min-width:270px;"></select>
         </div>
       </div>
 
@@ -769,7 +773,8 @@
             <ul>
               <li><b>Vision Mask (<code>0x15C1</code>):</b> Blocked by walls (Layer 0), doors (Layer 8), and <b><code>BotVisionBlocker</code> (Layer 10)</b> — which hides you from AI while letting bullets pass straight through.</li>
               <li><b>Detection Ranges (defaults):</b> <code>DetectionRange = 150 m</code> (scaled by <code>SetBotViewDistanceMultiplier</code>), <b>instant recognition ≤ <code>8.0 m</code></b>, frontal cone <code>20 m / ±30°</code> (max <code>0.45 s</code> reaction), baseline ID time <code>0.40 s</code>, suspicion decay <code>1.5 s</code>.</li>
-              <li><b>Light &amp; Blackouts:</b> <code>EyesAI.LightAt</code> scales vision with lighting; cutting power (<code>BreakerSwitch.blackoutDetectionRange</code>) sharply cuts range for bots without <code>HasNVG</code>.</li>
+              <li><b>Light &amp; Blackouts:</b> <code>EyesAI.LightAt</code> scales vision with static map light volumes / <code>DefaultLightLevel</code>; cutting power (<code>BreakerSwitch.blackoutDetectionRange</code>) sharply cuts range for bots without <code>HasNVG</code> (NVG bots always see at <code>light = 1.0</code>).</li>
+              <li><b>Flashlights &amp; Lasers:</b> <b>AI do NOT see player weapon lights, visible lasers, or IR illuminators.</b> <code>LaserLightSystem</code> and <code>AttachmentLight</code> are purely visual and have zero hooks into <code>EyesAI</code> or <code>BrainAI</code>.</li>
             </ul>
           </div>
           <div>
@@ -2185,13 +2190,24 @@ renderWeight();
   const sumEl = document.getElementById('lvlMapSummary');
   const coordEl = document.getElementById('lvlMapCoords');
 
+  let baseLayer = 'img'; // 'img' (Official ATAK) or 'topo' (Terrain Topo)
+  const btnAtak = document.getElementById('btnBaseAtak');
+  const btnTopo = document.getElementById('btnBaseTopo');
+
   LEVEL_MAPS.forEach(m => {
     const opt = document.createElement('option');
     opt.value = m.id;
-    const isTopo = m.summary && m.summary.startsWith('Topographic');
-    opt.textContent = m.label + (isTopo ? ' [Topo]' : '');
+    const tag = (m.img && m.topo) ? '' : (m.topo ? ' [Topo only]' : ' [ATAK only]');
+    opt.textContent = m.label + tag;
     sel.appendChild(opt);
   });
+
+  function setBaseLayer(layer) {
+    baseLayer = layer;
+    renderLevelMap();
+  }
+  btnAtak.addEventListener('click', () => { if (!btnAtak.disabled) setBaseLayer('img'); });
+  btnTopo.addEventListener('click', () => { if (!btnTopo.disabled) setBaseLayer('topo'); });
 
   function currentMap() {
     return LEVEL_MAPS.find(m => m.id === sel.value) || LEVEL_MAPS[0];
@@ -2227,10 +2243,27 @@ renderWeight();
     const showGrid = document.getElementById('lyrGrid').checked;
     const bright = document.getElementById('lyrBright').checked;
 
-    if (m.img) {
-      img.src = m.img;
+    // Resolve active base layer (fallback if current map doesn't have selected layer)
+    const hasAtak = !!m.img;
+    const hasTopo = !!m.topo;
+    let activeLayer = baseLayer;
+    if (activeLayer === 'img' && !hasAtak && hasTopo) activeLayer = 'topo';
+    if (activeLayer === 'topo' && !hasTopo && hasAtak) activeLayer = 'img';
+
+    btnAtak.disabled = !hasAtak;
+    btnAtak.style.opacity = hasAtak ? '1' : '0.4';
+    btnAtak.title = hasAtak ? 'Official baked ATAK satellite map' : 'No baked ATAK texture shipped for this map';
+    btnTopo.disabled = !hasTopo;
+    btnTopo.style.opacity = hasTopo ? '1' : '0.4';
+    btnTopo.title = hasTopo ? 'Shaded-relief elevation & contour map from Unity TerrainData' : 'Offshore ship map (no Unity Terrain)';
+    btnAtak.classList.toggle('active', activeLayer === 'img');
+    btnTopo.classList.toggle('active', activeLayer === 'topo');
+
+    const activeSrc = activeLayer === 'topo' ? m.topo : m.img;
+    if (activeSrc) {
+      img.src = activeSrc;
       img.style.display = 'block';
-      img.style.filter = (m.dark && bright) ? 'brightness(2.7) contrast(1.25)' : 'none';
+      img.style.filter = (activeLayer === 'img' && m.dark && bright) ? 'brightness(2.7) contrast(1.25)' : 'none';
     } else {
       img.style.display = 'none';
     }
