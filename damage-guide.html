@@ -112,6 +112,19 @@
   .math-box { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; margin: 10px 0; overflow-x: auto; font-size: 13.5px; }
   .span-full { grid-column: 1 / -1; }
   .katex { font-size: 1.02em; color: var(--text); }
+  .chip-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .ammo-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--border); font-size: 12px; font-weight: 600; }
+  .ammo-chip .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .ammo-chip button { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 13px; line-height: 1; padding: 0 2px; }
+  .ammo-chip button:hover { color: var(--red); }
+  .chart-wrap { position: relative; width: 100%; background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 8px; overflow: hidden; }
+  .chart-svg { width: 100%; height: auto; display: block; cursor: crosshair; }
+  .chart-tip { margin-top: 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font-size: 12px; font-family: var(--mono); min-height: 36px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .bar-row { display: grid; grid-template-columns: 185px 1fr 115px; gap: 8px; align-items: center; margin: 5px 0; font-size: 12px; }
+  .bar-track { background: var(--panel2); border: 1px solid var(--border); border-radius: 4px; height: 18px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 3px; transition: width .15s; }
+  .preset-btn { background: var(--panel2); border: 1px solid var(--border); color: var(--text); padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; }
+  .preset-btn:hover { border-color: var(--accent); color: var(--accent); }
 </style>
 </head>
 <body>
@@ -122,6 +135,7 @@
   </div>
   <nav>
     <button class="active" data-tab="calc">Hitzone &amp; STK Calculator</button>
+    <button data-tab="compare">Compare &amp; Ballistics</button>
     <button data-tab="table">All Ammo Table</button>
     <button data-tab="helmets">Armor &amp; Level Enemies</button>
     <button data-tab="explosives">Explosives &amp; Breaching</button>
@@ -244,6 +258,122 @@
             </div>
           </div>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 1B: COMPARE & BALLISTICS -->
+  <section id="tab-compare" class="tab">
+    <div class="card" style="margin-bottom:16px;">
+      <h2>Cartridge Comparison (Up to 10 Rounds) &amp; Ballistic Trajectory</h2>
+      <div class="filters" style="margin-bottom:8px;">
+        <select id="cmpAddSelect" style="width:300px;"></select>
+        <button class="preset-btn" id="cmpAddBtn" style="border-color:var(--accent);color:var(--accent);">+ Add Round</button>
+        <button class="preset-btn" onclick="loadComparePreset('meta')">AP Meta</button>
+        <button class="preset-btn" onclick="loadComparePreset('556')">5.56 Family</button>
+        <button class="preset-btn" onclick="loadComparePreset('762')">7.62 Rifles</button>
+        <button class="preset-btn" onclick="loadComparePreset('heavy')">DMR / Sniper</button>
+        <button class="preset-btn" onclick="loadComparePreset('cqb')">CQB / SMG</button>
+        <button class="preset-btn" onclick="clearCompare()" style="color:var(--red);">Clear</button>
+      </div>
+      <div class="chip-bar" id="cmpChips"></div>
+
+      <div class="filters" style="margin-top:12px;margin-bottom:0;">
+        <select id="cmpEnemy" style="width:210px;">
+          <option value="unarmored">Unarmored Bot (Chest 65)</option>
+          <option value="bostok03">BOSTOK 03 (Chest III, 35 dur)</option>
+          <option value="spetsnaz" selected>Russian Spetsnaz (III+ 55 dur / IIIA Head)</option>
+          <option value="fsb_alpha">FSB Alpha (Chest IV, 35 dur / IIIA Head)</option>
+          <option value="player_iii">Player (Chest 90, Plate III 100 dur)</option>
+          <option value="player_iv">Player (Chest 90, Plate IV 140 dur)</option>
+        </select>
+        <select id="cmpZone" style="width:130px;">
+          <option value="chest" selected>Zone: Chest</option>
+          <option value="head">Zone: Head</option>
+          <option value="stomach">Zone: Stomach</option>
+          <option value="arm">Zone: Arm</option>
+          <option value="leg">Zone: Leg</option>
+        </select>
+        <select id="cmpRpmMode" style="width:190px;">
+          <option value="typical" selected>RPM: Typical per Caliber</option>
+          <option value="600">Fixed 600 RPM (AKM)</option>
+          <option value="700">Fixed 700 RPM (SCAR/AK74)</option>
+          <option value="800">Fixed 800 RPM (M4A1)</option>
+          <option value="900">Fixed 900 RPM (MP7/SMG)</option>
+        </select>
+        <select id="cmpZero" style="width:135px;">
+          <option value="0">Zero: Raw Drop (0m)</option>
+          <option value="50">Zero: 50 m</option>
+          <option value="100" selected>Zero: 100 m</option>
+          <option value="200">Zero: 200 m</option>
+          <option value="300">Zero: 300 m</option>
+        </select>
+        <select id="cmpRange" style="width:125px;">
+          <option value="150">Max: 150 m</option>
+          <option value="300">Max: 300 m</option>
+          <option value="500" selected>Max: 500 m</option>
+          <option value="800">Max: 800 m</option>
+        </select>
+        <select id="cmpUnit" style="width:130px;">
+          <option value="cm" selected>Drop Unit: cm</option>
+          <option value="mil">Drop Unit: MIL</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="grid grid-2" style="margin-bottom:16px;">
+      <div class="card">
+        <h2 id="dropChartTitle">Bullet Drop / Trajectory over Distance (Exact G1/G7 Drag)</h2>
+        <div class="chart-wrap">
+          <svg id="dropSvg" class="chart-svg" viewBox="0 0 640 300"></svg>
+          <div class="chart-tip" id="dropTip">Hover over the chart to inspect exact drop (cm &amp; MIL), velocity, and flight time at any distance.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Velocity Retention over Distance (m/s)</h2>
+        <div class="chart-wrap">
+          <svg id="velSvg" class="chart-svg" viewBox="0 0 640 300"></svg>
+          <div class="chart-tip" id="velTip">Dashed lines: Mach 1 (343 m/s transonic) &amp; 100 m/s ricochet floor. HP damage does NOT decay with velocity.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-2" style="margin-bottom:16px;">
+      <div class="card">
+        <h2 id="ttkBarTitle">TTK (ms) &amp; Shots to Kill Comparison</h2>
+        <div id="cmpTtkBars"></div>
+      </div>
+      <div class="card">
+        <h2>Base Damage &amp; Armor Penetration Comparison</h2>
+        <div id="cmpDmgPenBars"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Side-by-Side Ballistic &amp; Damage Table</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="left">Round</th>
+              <th>Dmg</th>
+              <th>ArmPen</th>
+              <th>ArmDmg</th>
+              <th>Muz Vel</th>
+              <th>Drag/BC</th>
+              <th>100m Drop</th>
+              <th>300m Drop</th>
+              <th>500m Drop</th>
+              <th>300m Vel</th>
+              <th>300m ToF</th>
+              <th>STK</th>
+              <th>TTK (ms)</th>
+              <th>Plate Brk</th>
+            </tr>
+          </thead>
+          <tbody id="cmpTableBody"></tbody>
+        </table>
       </div>
     </div>
   </section>
@@ -1397,6 +1527,370 @@ function renderCommands() {
 document.getElementById('cmdSearch').addEventListener('input', renderCommands);
 document.getElementById('cmdCat').addEventListener('change', renderCommands);
 renderCommands();
+
+// ============================================================
+// TAB 1B: COMPARE & BALLISTICS (Exact BulletDrag.Step G1/G7)
+// ============================================================
+const CMP_COLORS = ['#58a6ff','#f0a500','#3fb950','#f85149','#bc8cff','#39c5cf','#db6d28','#ff7b72','#79c0ff','#d29922'];
+
+// Standard G1 & G7 Cd(Mach) tables matching BulletDrag.DragCoefficient
+const G1_TBL = [[0,0.2629],[0.4,0.2558],[0.7,0.2413],[0.8,0.2503],[0.85,0.2700],[0.9,0.3415],[0.95,0.4419],[1.0,0.5227],[1.05,0.5800],[1.1,0.6109],[1.2,0.6317],[1.3,0.6327],[1.4,0.6248],[1.6,0.5979],[1.8,0.5680],[2.0,0.5389],[2.5,0.4781],[3.0,0.4310],[4.0,0.3690],[5.0,0.3300]];
+const G7_TBL = [[0,0.1198],[0.4,0.1197],[0.7,0.1196],[0.8,0.1207],[0.85,0.1243],[0.9,0.1464],[0.95,0.2054],[1.0,0.3803],[1.05,0.4015],[1.1,0.4043],[1.2,0.3953],[1.3,0.3814],[1.4,0.3660],[1.6,0.3375],[1.8,0.3127],[2.0,0.2916],[2.5,0.2500],[3.0,0.2196],[4.0,0.1810],[5.0,0.1610]];
+
+function interpCd(tbl, mach) {
+  if (mach <= tbl[0][0]) return tbl[0][1];
+  for (let i = 1; i < tbl.length; i++) {
+    if (mach <= tbl[i][0]) {
+      const t = (mach - tbl[i-1][0]) / (tbl[i][0] - tbl[i-1][0]);
+      return tbl[i-1][1] + t * (tbl[i][1] - tbl[i-1][1]);
+    }
+  }
+  return tbl[tbl.length - 1][1];
+}
+
+// Exact BulletDrag.DragConstant & BulletDrag.Step from GameAssembly.dll
+function simulateTrajectory(ammo, maxDist, zeroDist) {
+  const k = ammo.bc > 0 ? (0.481056 / (ammo.bc * 703.07)) : 0;
+  const tbl = ammo.drag === 'G7' ? G7_TBL : G1_TBL;
+  const hob = -0.05; // 5 cm height over bore
+  const dt = 0.002;
+  const g = 9.81;
+
+  function trace(pitchRad) {
+    let x = 0, y = hob, t = 0;
+    let vx = ammo.spd * Math.cos(pitchRad);
+    let vy = ammo.spd * Math.sin(pitchRad);
+    const pts = [{ x:0, y:hob, v:ammo.spd, t:0 }];
+    let nextSample = 5;
+    while (x < maxDist && t < 6.0 && vx > 5) {
+      vy -= g * dt;
+      const v = Math.hypot(vx, vy);
+      const cd = interpCd(tbl, v / 343.0);
+      const sc = 1 / (1 + cd * k * v * dt);
+      vx *= sc; vy *= sc;
+      x += vx * dt; y += vy * dt; t += dt;
+      if (x >= nextSample || x >= maxDist) {
+        pts.push({ x, y, v: Math.hypot(vx, vy), t });
+        nextSample += 5;
+      }
+    }
+    return pts;
+  }
+
+  let pitch = 0;
+  if (zeroDist > 0) {
+    for (let it = 0; it < 3; it++) {
+      const p0 = trace(pitch);
+      const s = sampleAt(p0, zeroDist);
+      if (!s) break;
+      pitch -= Math.atan2(s.y, zeroDist);
+    }
+  }
+  return trace(pitch);
+}
+
+function sampleAt(pts, dist) {
+  if (!pts.length) return null;
+  if (dist <= 0) return pts[0];
+  for (let i = 1; i < pts.length; i++) {
+    if (pts[i].x >= dist) {
+      const f = (dist - pts[i-1].x) / Math.max(1e-6, pts[i].x - pts[i-1].x);
+      return {
+        x: dist,
+        y: pts[i-1].y + f * (pts[i].y - pts[i-1].y),
+        v: pts[i-1].v + f * (pts[i].v - pts[i-1].v),
+        t: pts[i-1].t + f * (pts[i].t - pts[i-1].t)
+      };
+    }
+  }
+  return pts[pts.length - 1];
+}
+
+const TYPICAL_RPM = {
+  '4.6x30': 950, '9x19': 850, '.45 ACP': 700, '5.45x39': 650, '5.56x45': 800,
+  '.300 BLK': 750, '6mm ARC': 650, '6.8x51': 700, '7.62x39': 600, '7.62x51': 650,
+  '7.62x54R': 400, '8.6 BLK': 600, '.338 Norma': 120, '.338 Lapua': 45, '12ga': 240, '.50 BMG': 90, '40mm': 30
+};
+
+let cmpSelected = [];
+const cmpAddSel = document.getElementById('cmpAddSelect');
+calGroups.forEach(cal => {
+  const og = document.createElement('optgroup');
+  og.label = cal;
+  AMMO.forEach((a, idx) => {
+    if (a.cal === cal) {
+      const opt = document.createElement('option');
+      opt.value = idx;
+      opt.textContent = `${a.name} (Dmg ${a.dmg} | Pen ${a.pen.toFixed(2)})`;
+      og.appendChild(opt);
+    }
+  });
+  cmpAddSel.appendChild(og);
+});
+
+function findAmmoIdx(nameSub) {
+  return AMMO.findIndex(a => a.name.toLowerCase().includes(nameSub.toLowerCase()));
+}
+function loadComparePreset(key) {
+  const lists = {
+    meta:  ['5.56x45 M855A1','5.56x45 M995','7.62x39 BP','7.62x51 M80','7.62x51 M993','.300 BLK (7.62x35) AP','6.8x51mm Copper','9x19 AP'],
+    '556': ['5.56x45 77gr OTM MK262','5.56x45 M855','5.56x45 M856A1','5.56x45 M855A1','5.56x45 M995'],
+    '762': ['7.62x39 PS','7.62x39 BP','7.62x51 M80','7.62x51 M62','7.62x51 M993','7.62x54R PS'],
+    heavy: ['6mm ARC','6.8x51mm Copper','7.62x51 M993','8.6 BLK AP','.338 Norma','.338 Lapua AP','.50 BMG M2AP'],
+    cqb:   ['4.6x30mm AP-SX','9x19 HST HP','9x19 FMJ','9x19 AP','.45 ACP HP','.45 ACP VBR AP','.300 BLK (7.62x35) HP','12ga AP Slug']
+  };
+  cmpSelected = (lists[key] || []).map(findAmmoIdx).filter(i => i >= 0).slice(0, 10);
+  renderCompare();
+}
+function clearCompare() { cmpSelected = []; renderCompare(); }
+function removeCmp(idx) { cmpSelected = cmpSelected.filter(i => i !== idx); renderCompare(); }
+
+document.getElementById('cmpAddBtn').addEventListener('click', () => {
+  const idx = +cmpAddSel.value;
+  if (!cmpSelected.includes(idx) && cmpSelected.length < 10) {
+    cmpSelected.push(idx);
+    renderCompare();
+  }
+});
+
+let lastCmpSeries = [];
+
+function renderCompare() {
+  document.getElementById('cmpChips').innerHTML = cmpSelected.length
+    ? cmpSelected.map((idx, ci) => `
+      <span class="ammo-chip">
+        <span class="dot" style="background:${CMP_COLORS[ci % CMP_COLORS.length]}"></span>
+        ${AMMO[idx].name}
+        <button onclick="removeCmp(${idx})" title="Remove">×</button>
+      </span>`).join('')
+    : '<span style="color:var(--muted);font-size:12px;">No rounds selected — pick a preset or add up to 10 rounds above.</span>';
+
+  const enemyKey = document.getElementById('cmpEnemy').value;
+  const zone = document.getElementById('cmpZone').value;
+  const rpmMode = document.getElementById('cmpRpmMode').value;
+  const zeroDist = +document.getElementById('cmpZero').value;
+  const maxRange = +document.getElementById('cmpRange').value;
+  const unit = document.getElementById('cmpUnit').value;
+
+  let target = TARGETS.bot, armObj = PLATES.none;
+  if (enemyKey === 'player_iii') { target = TARGETS.player; armObj = (zone==='chest'||zone==='stomach') ? PLATES.iii : PLATES.none; }
+  else if (enemyKey === 'player_iv') { target = TARGETS.player; armObj = (zone==='chest'||zone==='stomach') ? PLATES.iv : PLATES.none; }
+  else {
+    const ep = ENEMY_PRESETS[enemyKey] || ENEMY_PRESETS.unarmored;
+    target = TARGETS[ep.target];
+    armObj = ep[zone] || PLATES.none;
+  }
+
+  const series = cmpSelected.map((idx, ci) => {
+    const a = AMMO[idx];
+    const pts = simulateTrajectory(a, Math.max(maxRange, 500), zeroDist);
+    const r = simulateSTK(a, target, armObj, 100, zone, armObj.rating > 0, true, 1.0);
+    const rpm = rpmMode === 'typical' ? (TYPICAL_RPM[a.cal] || 700) : +rpmMode;
+    const ttk = r.stk >= 99 ? 99999 : Math.round((r.stk - 1) * (60000 / rpm));
+    return { a, color: CMP_COLORS[ci % CMP_COLORS.length], pts, r, rpm, ttk };
+  });
+  lastCmpSeries = series;
+
+  document.getElementById('dropChartTitle').textContent = `Bullet Drop / Trajectory (${zeroDist ? zeroDist+'m Zero' : 'Raw Drop'}, ${unit.toUpperCase()})`;
+  document.getElementById('ttkBarTitle').textContent = `TTK (ms) & STK vs ${document.getElementById('cmpEnemy').selectedOptions[0].text} — ${zone.toUpperCase()}`;
+
+  drawDropChart(series, maxRange, unit);
+  drawVelChart(series, maxRange);
+
+  const finiteTtks = series.filter(s => s.ttk < 99999).map(s => s.ttk);
+  const maxTtk = Math.max(200, ...finiteTtks);
+  document.getElementById('cmpTtkBars').innerHTML = series.length ? series.map(s => {
+    const pct = s.ttk >= 99999 ? 100 : Math.max(4, (s.ttk / maxTtk) * 100);
+    const lbl = s.r.stk >= 99 ? '60+ shots' : `${s.r.stk} stk • ${s.ttk} ms`;
+    return `<div class="bar-row">
+      <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><span style="color:${s.color}">●</span> ${s.a.name}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%;background:${s.color};opacity:${s.ttk>=99999?0.35:0.9};"></div></div>
+      <div class="mono" style="text-align:right;">${lbl}</div>
+    </div>`;
+  }).join('') : '<div style="color:var(--muted);font-size:12px;">Add rounds to compare.</div>';
+
+  const maxDmg = Math.max(150, ...series.map(s => s.a.dmg));
+  document.getElementById('cmpDmgPenBars').innerHTML = series.length ? series.map(s => {
+    const dPct = Math.max(4, (s.a.dmg / maxDmg) * 100);
+    const pPct = Math.max(4, (s.a.pen / 5.0) * 100);
+    return `<div class="bar-row">
+      <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><span style="color:${s.color}">●</span> ${s.a.name}</div>
+      <div style="display:grid;gap:2px;">
+        <div class="bar-track" style="height:8px;"><div class="bar-fill" style="width:${dPct.toFixed(1)}%;background:${s.color};"></div></div>
+        <div class="bar-track" style="height:8px;"><div class="bar-fill" style="width:${pPct.toFixed(1)}%;background:var(--accent);"></div></div>
+      </div>
+      <div class="mono" style="text-align:right;font-size:11px;">D:${s.a.dmg} | P:${s.a.pen.toFixed(2)}</div>
+    </div>`;
+  }).join('') : '<div style="color:var(--muted);font-size:12px;">Add rounds to compare.</div>';
+
+  document.getElementById('cmpTableBody').innerHTML = series.map(s => {
+    const s100 = sampleAt(s.pts, 100), s300 = sampleAt(s.pts, 300), s500 = sampleAt(s.pts, 500);
+    const fmtDrop = (pt, d) => {
+      if (!pt) return '—';
+      const cm = pt.y * 100;
+      const mil = d > 0 ? (pt.y / d) * 1000 : 0;
+      return unit === 'mil' ? `${mil >= 0 ? '+' : ''}${mil.toFixed(2)} MIL` : `${cm >= 0 ? '+' : ''}${cm.toFixed(1)} cm`;
+    };
+    return `<tr>
+      <td class="left"><span style="color:${s.color}">●</span> <b>${s.a.name}</b></td>
+      <td class="mono">${s.a.dmg}</td>
+      <td class="mono" style="color:var(--accent)">${s.a.pen.toFixed(2)}</td>
+      <td class="mono">${s.a.admg}</td>
+      <td class="mono">${s.a.spd} m/s</td>
+      <td class="mono">${s.a.drag} / ${s.a.bc}</td>
+      <td class="mono">${fmtDrop(s100, 100)}</td>
+      <td class="mono">${fmtDrop(s300, 300)}</td>
+      <td class="mono">${fmtDrop(s500, 500)}</td>
+      <td class="mono">${s300 ? Math.round(s300.v)+' m/s' : '—'}</td>
+      <td class="mono">${s300 ? Math.round(s300.t*1000)+' ms' : '—'}</td>
+      <td>${stkBadge(s.r.stk)}</td>
+      <td class="mono">${s.ttk >= 99999 ? '—' : s.ttk}</td>
+      <td class="mono">${s.r.plateBreakShot || '—'}</td>
+    </tr>`;
+  }).join('');
+}
+
+function drawDropChart(series, maxRange, unit) {
+  const svg = document.getElementById('dropSvg');
+  const W = 640, H = 300, padL = 54, padR = 16, padT = 16, padB = 30;
+  const cw = W - padL - padR, ch = H - padT - padB;
+  const valAt = (pt, d) => unit === 'mil' ? (d > 1 ? (pt.y / d) * 1000 : 0) : pt.y * 100;
+
+  let yMin = -50, yMax = 20;
+  if (unit === 'mil') { yMin = -4; yMax = 1; }
+  series.forEach(s => {
+    for (let d = 10; d <= maxRange; d += 10) {
+      const pt = sampleAt(s.pts, d);
+      if (!pt) continue;
+      const v = valAt(pt, d);
+      if (v < yMin) yMin = v;
+      if (v > yMax) yMax = v;
+    }
+  });
+  const span = Math.max(1, yMax - yMin);
+  yMin = Math.floor(yMin - span * 0.08);
+  yMax = Math.ceil(yMax + span * 0.08);
+  if (yMax < 0) yMax = 0;
+
+  const sx = d => padL + (d / maxRange) * cw;
+  const sy = v => padT + ((yMax - v) / (yMax - yMin)) * ch;
+
+  let html = '';
+  const xStep = maxRange <= 150 ? 25 : maxRange <= 300 ? 50 : 100;
+  for (let d = 0; d <= maxRange; d += xStep) {
+    const x = sx(d);
+    html += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${padT+ch}" stroke="#2b3441" stroke-width="1"/>`;
+    html += `<text x="${x}" y="${H-10}" fill="#8b949e" font-size="10" text-anchor="middle" font-family="monospace">${d}m</text>`;
+  }
+  for (let i = 0; i <= 5; i++) {
+    const v = yMin + (i / 5) * (yMax - yMin);
+    const y = sy(v);
+    html += `<line x1="${padL}" y1="${y}" x2="${padL+cw}" y2="${y}" stroke="#2b3441" stroke-width="1"/>`;
+    html += `<text x="${padL-6}" y="${y+3}" fill="#8b949e" font-size="10" text-anchor="end" font-family="monospace">${v.toFixed(unit==='mil'?1:0)}</text>`;
+  }
+  if (0 >= yMin && 0 <= yMax) {
+    const y0 = sy(0);
+    html += `<line x1="${padL}" y1="${y0}" x2="${padL+cw}" y2="${y0}" stroke="#8b949e" stroke-dasharray="4 3" stroke-width="1.2"/>`;
+  }
+  series.forEach(s => {
+    const coords = [];
+    for (let d = 5; d <= maxRange; d += Math.max(5, maxRange / 80)) {
+      const pt = sampleAt(s.pts, d);
+      if (pt) coords.push(`${sx(d).toFixed(1)},${sy(valAt(pt, d)).toFixed(1)}`);
+    }
+    if (coords.length > 1) {
+      html += `<polyline fill="none" stroke="${s.color}" stroke-width="2.2" points="${coords.join(' ')}"/>`;
+    }
+  });
+  html += `<line id="dropCross" x1="0" y1="${padT}" x2="0" y2="${padT+ch}" stroke="#f0a500" stroke-width="1" stroke-dasharray="3 3" visibility="hidden"/>`;
+  svg.innerHTML = html;
+
+  svg.onmousemove = (ev) => {
+    const rect = svg.getBoundingClientRect();
+    const mx = (ev.clientX - rect.left) * (W / rect.width);
+    const d = clamp(((mx - padL) / cw) * maxRange, 0, maxRange);
+    const cx = sx(d);
+    const cross = document.getElementById('dropCross');
+    if (cross) { cross.setAttribute('x1', cx); cross.setAttribute('x2', cx); cross.setAttribute('visibility', 'visible'); }
+    const tip = document.getElementById('dropTip');
+    tip.innerHTML = `<b style="color:var(--accent)">${Math.round(d)}m:</b> ` + lastCmpSeries.map(s => {
+      const pt = sampleAt(s.pts, d);
+      if (!pt) return '';
+      const cm = (pt.y * 100).toFixed(1);
+      const mil = d > 1 ? ((pt.y / d) * 1000).toFixed(2) : '0.00';
+      return `<span><span style="color:${s.color}">●</span> ${s.a.name.split(' ').slice(0,2).join(' ')}: <b>${cm}cm</b> (${mil} MIL)</span>`;
+    }).join('');
+  };
+  svg.onmouseleave = () => {
+    const cross = document.getElementById('dropCross');
+    if (cross) cross.setAttribute('visibility', 'hidden');
+  };
+}
+
+function drawVelChart(series, maxRange) {
+  const svg = document.getElementById('velSvg');
+  const W = 640, H = 300, padL = 54, padR = 16, padT = 16, padB = 30;
+  const cw = W - padL - padR, ch = H - padT - padB;
+  const yMin = 0, yMax = Math.max(1000, ...series.map(s => Math.ceil(s.a.spd / 100) * 100));
+  const sx = d => padL + (d / maxRange) * cw;
+  const sy = v => padT + ((yMax - v) / (yMax - yMin)) * ch;
+
+  let html = '';
+  const xStep = maxRange <= 150 ? 25 : maxRange <= 300 ? 50 : 100;
+  for (let d = 0; d <= maxRange; d += xStep) {
+    const x = sx(d);
+    html += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${padT+ch}" stroke="#2b3441" stroke-width="1"/>`;
+    html += `<text x="${x}" y="${H-10}" fill="#8b949e" font-size="10" text-anchor="middle" font-family="monospace">${d}m</text>`;
+  }
+  for (let i = 0; i <= 5; i++) {
+    const v = (i / 5) * yMax;
+    const y = sy(v);
+    html += `<line x1="${padL}" y1="${y}" x2="${padL+cw}" y2="${y}" stroke="#2b3441" stroke-width="1"/>`;
+    html += `<text x="${padL-6}" y="${y+3}" fill="#8b949e" font-size="10" text-anchor="end" font-family="monospace">${Math.round(v)}</text>`;
+  }
+  const yM = sy(343), yR = sy(100);
+  html += `<line x1="${padL}" y1="${yM}" x2="${padL+cw}" y2="${yM}" stroke="#d29922" stroke-dasharray="4 3" stroke-width="1"/>`;
+  html += `<text x="${padL+cw-4}" y="${yM-4}" fill="#d29922" font-size="9" text-anchor="end" font-family="monospace">Mach 1 (343 m/s)</text>`;
+  html += `<line x1="${padL}" y1="${yR}" x2="${padL+cw}" y2="${yR}" stroke="#f85149" stroke-dasharray="3 3" stroke-width="1"/>`;
+  html += `<text x="${padL+cw-4}" y="${yR-4}" fill="#f85149" font-size="9" text-anchor="end" font-family="monospace">Ricochet floor (100 m/s)</text>`;
+
+  series.forEach(s => {
+    const coords = [];
+    for (let d = 0; d <= maxRange; d += Math.max(5, maxRange / 80)) {
+      const pt = sampleAt(s.pts, d);
+      if (pt) coords.push(`${sx(d).toFixed(1)},${sy(pt.v).toFixed(1)}`);
+    }
+    if (coords.length > 1) {
+      html += `<polyline fill="none" stroke="${s.color}" stroke-width="2.2" points="${coords.join(' ')}"/>`;
+    }
+  });
+  html += `<line id="velCross" x1="0" y1="${padT}" x2="0" y2="${padT+ch}" stroke="#f0a500" stroke-width="1" stroke-dasharray="3 3" visibility="hidden"/>`;
+  svg.innerHTML = html;
+
+  svg.onmousemove = (ev) => {
+    const rect = svg.getBoundingClientRect();
+    const mx = (ev.clientX - rect.left) * (W / rect.width);
+    const d = clamp(((mx - padL) / cw) * maxRange, 0, maxRange);
+    const cx = sx(d);
+    const cross = document.getElementById('velCross');
+    if (cross) { cross.setAttribute('x1', cx); cross.setAttribute('x2', cx); cross.setAttribute('visibility', 'visible'); }
+    const tip = document.getElementById('velTip');
+    tip.innerHTML = `<b style="color:var(--accent)">${Math.round(d)}m:</b> ` + lastCmpSeries.map(s => {
+      const pt = sampleAt(s.pts, d);
+      if (!pt) return '';
+      return `<span><span style="color:${s.color}">●</span> ${s.a.name.split(' ').slice(0,2).join(' ')}: <b>${Math.round(pt.v)} m/s</b> (${Math.round(pt.t*1000)}ms)</span>`;
+    }).join('');
+  };
+  svg.onmouseleave = () => {
+    const cross = document.getElementById('velCross');
+    if (cross) cross.setAttribute('visibility', 'hidden');
+  };
+}
+
+['cmpEnemy','cmpZone','cmpRpmMode','cmpZero','cmpRange','cmpUnit'].forEach(id => {
+  document.getElementById(id).addEventListener('change', renderCompare);
+});
+loadComparePreset('meta');
 </script>
 </body>
 </html>
