@@ -815,7 +815,7 @@
       </div>
       <div class="filters">
         <input type="text" id="cmdSearch" placeholder="Search commands (e.g. godmode, RespawnAI, Debug, Log)...">
-        <select id="cmdCat" style="width:220px;">
+        <select id="cmdCat" style="width:210px;">
           <option value="all">All Categories</option>
           <option value="Health &amp; Player">Health &amp; Player</option>
           <option value="AI &amp; Bots">AI &amp; Bots</option>
@@ -823,6 +823,11 @@
           <option value="Maps &amp; Operations">Maps &amp; Operations</option>
           <option value="Camera &amp; World">Camera &amp; World</option>
           <option value="Console Utilities">Console Utilities</option>
+        </select>
+        <select id="cmdCheat" style="width:195px;">
+          <option value="all">Achievements: All</option>
+          <option value="blocks">Blocks Achievements Only</option>
+          <option value="safe">Does Not Flag Cheat</option>
         </select>
       </div>
       <div class="table-wrap">
@@ -832,6 +837,7 @@
               <th class="left">Command</th>
               <th class="left">Category</th>
               <th class="left">Scope</th>
+              <th class="left">Blocks Achievements?</th>
               <th class="left">What It Does</th>
             </tr>
           </thead>
@@ -1508,92 +1514,107 @@ renderExplosives();
     </tr>`).join('');
 })();
 
-// TAB 5: CONSOLE COMMANDS
+// TAB 6: CONSOLE COMMANDS (cheat flag verified via callers of OperationsManager.set_NetworkHasCheated & CompleteOperation)
 const CONSOLE_COMMANDS = [
   // Health & Player
-  { cmd:'godmode', cat:'Health & Player', scope:'Player', desc:'Toggles full invulnerability (marks session as cheated).' },
-  { cmd:'DemiGodmode', cat:'Health & Player', scope:'Player', desc:'Toggles demi-godmode (take damage without dying).' },
-  { cmd:'checkHealth', cat:'Health & Player', scope:'Player', desc:'Prints current per-body-part HP values to the console.' },
-  { cmd:'TakeDamage <amount> <part>', cat:'Health & Player', scope:'Player', desc:'Applies direct damage to a specific body part on your player (great for testing overflow & bleeds).' },
-  { cmd:'kill', cat:'Health & Player', scope:'Player', desc:'Instantly kills the local player.' },
-  { cmd:'ToggleFriendlyFire', cat:'Health & Player', scope:'Host/Server', desc:'Toggles friendly fire on or off.' },
-  { cmd:'LogCurrentArmStaminaValue', cat:'Health & Player', scope:'Player', desc:'Logs current arm stamina value.' },
+  { cmd:'godmode', cat:'Health & Player', scope:'Host/Server', blocks:true, desc:'Toggles full invulnerability (PvE only; flags HasCheated on raid start/completion).' },
+  { cmd:'DemiGodmode', cat:'Health & Player', scope:'Host/Server', blocks:true, desc:'Toggles demi-godmode (take damage without dying; flags HasCheated).' },
+  { cmd:'checkHealth', cat:'Health & Player', scope:'Player', blocks:false, desc:'Prints current per-body-part HP values to the console.' },
+  { cmd:'TakeDamage <amount> <part>', cat:'Health & Player', scope:'Player', blocks:false, desc:'Applies direct damage to a specific body part on your player (great for testing overflow & bleeds).' },
+  { cmd:'kill', cat:'Health & Player', scope:'Player', blocks:false, desc:'Instantly kills the local player.' },
+  { cmd:'ToggleFriendlyFire', cat:'Health & Player', scope:'Host/Server', blocks:false, desc:'Toggles friendly fire on or off.' },
+  { cmd:'LogCurrentArmStaminaValue', cat:'Health & Player', scope:'Player', blocks:false, desc:'Logs current arm stamina value.' },
   // AI & Bots
-  { cmd:'AI_ToggleBrainAI', cat:'AI & Bots', scope:'Host/Server', desc:'Toggles bot AI brains on/off (freeze bots in place for clean hitbox/armor testing).' },
-  { cmd:'AI_ToggleEyes', cat:'AI & Bots', scope:'Host/Server', desc:'Toggles bot vision/detection (blind bots so they do not shoot back while testing).' },
-  { cmd:'SetAIAgentsState', cat:'AI & Bots', scope:'Host/Server', desc:'Enables/disables bot NavMesh movement agents.' },
-  { cmd:'SetAIAnimationState', cat:'AI & Bots', scope:'Host/Server', desc:'Enables/disables bot animations.' },
-  { cmd:'SetAIRagdollState', cat:'AI & Bots', scope:'Host/Server', desc:'Enables/disables bot ragdolls.' },
-  { cmd:'GetAICount', cat:'AI & Bots', scope:'Any', desc:'Prints the current live AI bot count.' },
-  { cmd:'SERVERONLY_CustomAISpawnList_RemoveAll', cat:'AI & Bots', scope:'Host/Server', desc:'Clears the custom AI spawn list before adding specific archetypes.' },
-  { cmd:'SERVERONLY_CustomAISpawnList_AddAI', cat:'AI & Bots', scope:'Host/Server', desc:'Adds a specific BotArchetype to the custom spawn list (use man for exact arg format).' },
-  { cmd:'RespawnCustomAI', cat:'AI & Bots', scope:'Host/Server', desc:'Spawns bots using your custom AI spawn list.' },
-  { cmd:'RespawnAI', cat:'AI & Bots', scope:'Host/Server', desc:'Respawns the level’s standard AI bots.' },
-  { cmd:'DebugKillAll', cat:'AI & Bots', scope:'Host/Server', desc:'Kills all live AI bots.' },
-  { cmd:'DebugKillAllSpecific', cat:'AI & Bots', scope:'Host/Server', desc:'Kills specific AI bots.' },
-  { cmd:'DebugDestroyAllAi', cat:'AI & Bots', scope:'Host/Server', desc:'Destroys all AI bot GameObjects.' },
-  { cmd:'SetAIDifficulty', cat:'AI & Bots', scope:'Host/Server', desc:'Changes AI difficulty.' },
-  { cmd:'SetBotViewDistanceMultiplier', cat:'AI & Bots', scope:'Host/Server', desc:'Scales bot sight/detection range multiplier.' },
-  { cmd:'Debug_DumpAI_InCombatState', cat:'AI & Bots', scope:'Any', desc:'Dumps current AI combat state diagnostics.' },
-  { cmd:'AI_ToggleMeshes / AI_TogglePuppet', cat:'AI & Bots', scope:'Any', desc:'Toggles AI character meshes or puppet sync.' },
+  { cmd:'DebugKillAll', cat:'AI & Bots', scope:'Host/Server', blocks:true, desc:'Kills all live AI bots (directly sets OperationsManager.HasCheated = true).' },
+  { cmd:'DebugKillAllSpecific', cat:'AI & Bots', scope:'Host/Server', blocks:true, desc:'Kills specific AI bots (directly sets OperationsManager.HasCheated = true).' },
+  { cmd:'DebugDestroyAllAi', cat:'AI & Bots', scope:'Host/Server', blocks:true, desc:'Destroys all AI bot GameObjects (directly sets OperationsManager.HasCheated = true).' },
+  { cmd:'AI_ToggleBrainAI', cat:'AI & Bots', scope:'Host/Server', blocks:false, desc:'Toggles bot AI brains on/off (freeze bots in place for clean hitbox/armor testing).' },
+  { cmd:'AI_ToggleEyes', cat:'AI & Bots', scope:'Host/Server', blocks:false, desc:'Toggles bot vision/detection (blind bots so they do not shoot back while testing).' },
+  { cmd:'SetAIAgentsState', cat:'AI & Bots', scope:'Host/Server', blocks:false, desc:'Enables/disables bot NavMesh movement agents.' },
+  { cmd:'SetAIAnimationState', cat:'AI & Bots', scope:'Host/Server', blocks:false, desc:'Enables/disables bot animations.' },
+  { cmd:'SetAIRagdollState', cat:'AI & Bots', scope:'Host/Server', blocks:false, desc:'Enables/disables bot ragdolls.' },
+  { cmd:'GetAICount', cat:'AI & Bots', scope:'Any', blocks:false, desc:'Prints the current live AI bot count.' },
+  { cmd:'SERVERONLY_CustomAISpawnList_RemoveAll', cat:'AI & Bots', scope:'Host/Server', blocks:false, desc:'Clears the custom AI spawn list before adding specific archetypes.' },
+  { cmd:'SERVERONLY_CustomAISpawnList_AddAI', cat:'AI & Bots', scope:'Host/Server', blocks:false, desc:'Adds a specific BotArchetype to the custom spawn list (use man for exact arg format).' },
+  { cmd:'RespawnCustomAI', cat:'AI & Bots', scope:'Host/Server', blocks:false, desc:'Spawns bots using your custom AI spawn list.' },
+  { cmd:'RespawnAI', cat:'AI & Bots', scope:'Host/Server', blocks:false, desc:'Respawns the level’s standard AI bots.' },
+  { cmd:'SetAIDifficulty <0-3>', cat:'AI & Bots', scope:'Host/Server', blocks:false, desc:'Changes AI difficulty (0=Easy, 1=Medium, 2=Realistic, 3=Tier 1; does not change HP/armor).' },
+  { cmd:'SetBotViewDistanceMultiplier', cat:'AI & Bots', scope:'Host/Server', blocks:false, desc:'Scales bot sight/detection range multiplier.' },
+  { cmd:'Debug_DumpAI_InCombatState', cat:'AI & Bots', scope:'Any', blocks:false, desc:'Dumps current AI combat state diagnostics.' },
+  { cmd:'AI_ToggleMeshes / AI_TogglePuppet', cat:'AI & Bots', scope:'Any', blocks:false, desc:'Toggles AI character meshes or puppet sync.' },
   // Weapons, Gear & Logs
-  { cmd:'ToggleGunDebugLogs', cat:'Weapons, Gear & Logs', scope:'Any', desc:'Enables verbose gun/ballistics debug logging to Player.log.' },
-  { cmd:'ToggleDebugLogs / ToggleDebugUI', cat:'Weapons, Gear & Logs', scope:'Any', desc:'Toggles general debug logging and on-screen debug UI.' },
-  { cmd:'OpenPlayerLogFolder', cat:'Weapons, Gear & Logs', scope:'Any', desc:'Opens the folder containing Player.log in Windows Explorer.' },
-  { cmd:'SpawnWeapon', cat:'Weapons, Gear & Logs', scope:'Host/Server', desc:'Spawns a weapon directly into the scene.' },
-  { cmd:'GetWeaponLoadout / SetWeaponLoadout', cat:'Weapons, Gear & Logs', scope:'Player', desc:'Gets or sets the current weapon loadout.' },
-  { cmd:'SetCharacterLoadout <id>', cat:'Weapons, Gear & Logs', scope:'Player', desc:'Switches to a numbered character gear loadout slot.' },
-  { cmd:'character-modding / gear-bench', cat:'Weapons, Gear & Logs', scope:'Player', desc:'Opens character gear/armor customization.' },
-  { cmd:'impact-fx-stats', cat:'Weapons, Gear & Logs', scope:'Any', desc:'Shows bullet impact & decal spawn statistics since session start.' },
-  { cmd:'impact-decals / impact-vfx / impact-sfx', cat:'Weapons, Gear & Logs', scope:'Any', desc:'Toggles bullet impact decals, VFX, or SFX.' },
-  { cmd:'KeepScopeOnWhenNoADS', cat:'Weapons, Gear & Logs', scope:'Any', desc:'Keeps PiP scope rendering active when not ADS.' },
-  { cmd:'ISR_Add500Missiles', cat:'Weapons, Gear & Logs', scope:'Host/Server', desc:'Adds 500 ISR missiles for explosive/air-support testing.' },
-  { cmd:'weapon-modding [slot]', cat:'Weapons, Gear & Logs', scope:'[DEV]', desc:'Opens weapon modding anywhere (developer/playtester SteamID required).' },
+  { cmd:'ISR_Add500Missiles', cat:'Weapons, Gear & Logs', scope:'Host/Server', blocks:true, desc:'Adds 500 ISR missiles (directly sets OperationsManager.HasCheated = true).' },
+  { cmd:'atak-support-refill', cat:'Weapons, Gear & Logs', scope:'[DEV]', blocks:true, desc:'Host only. Refills all mission air support & puts aircraft on station immediately (flags HasCheated).' },
+  { cmd:'atak-strike <weapon> <heading>', cat:'Weapons, Gear & Logs', scope:'[DEV]', blocks:false, desc:'Triggers an ATAK air strike directly.' },
+  { cmd:'ToggleGunDebugLogs', cat:'Weapons, Gear & Logs', scope:'Any', blocks:false, desc:'Enables verbose gun/ballistics debug logging to Player.log.' },
+  { cmd:'ToggleDebugLogs / ToggleDebugUI', cat:'Weapons, Gear & Logs', scope:'Any', blocks:false, desc:'Toggles general debug logging and on-screen debug UI.' },
+  { cmd:'OpenPlayerLogFolder', cat:'Weapons, Gear & Logs', scope:'Any', blocks:false, desc:'Opens the folder containing Player.log in Windows Explorer.' },
+  { cmd:'SpawnWeapon', cat:'Weapons, Gear & Logs', scope:'Host/Server', blocks:false, desc:'Spawns a weapon directly into the scene.' },
+  { cmd:'GetWeaponLoadout / SetWeaponLoadout', cat:'Weapons, Gear & Logs', scope:'Player', blocks:false, desc:'Gets or sets the current weapon loadout.' },
+  { cmd:'SetCharacterLoadout <id>', cat:'Weapons, Gear & Logs', scope:'Player', blocks:false, desc:'Switches to a numbered character gear loadout slot.' },
+  { cmd:'character-modding / gear-bench', cat:'Weapons, Gear & Logs', scope:'Player', blocks:false, desc:'Opens character gear/armor customization.' },
+  { cmd:'impact-fx-stats', cat:'Weapons, Gear & Logs', scope:'Any', blocks:false, desc:'Shows bullet impact & decal spawn statistics since session start.' },
+  { cmd:'impact-decals / impact-vfx / impact-sfx', cat:'Weapons, Gear & Logs', scope:'Any', blocks:false, desc:'Toggles bullet impact decals, VFX, or SFX.' },
+  { cmd:'KeepScopeOnWhenNoADS', cat:'Weapons, Gear & Logs', scope:'Any', blocks:false, desc:'Keeps PiP scope rendering active when not ADS.' },
+  { cmd:'weapon-modding [slot]', cat:'Weapons, Gear & Logs', scope:'[DEV]', blocks:false, desc:'Opens weapon modding anywhere (developer/playtester SteamID required).' },
   // Maps & Operations
-  { cmd:'DebugStartOperation', cat:'Maps & Operations', scope:'Host/Server', desc:'Starts an operation by scene name, infil name, and gamemode.' },
-  { cmd:'startOperation / RestartOperation / EndOperation', cat:'Maps & Operations', scope:'Host/Server', desc:'Starts, restarts, or ends the active operation.' },
-  { cmd:'DebugStartExfil', cat:'Maps & Operations', scope:'Host/Server', desc:'Triggers extraction immediately.' },
-  { cmd:'ToggleRespawns', cat:'Maps & Operations', scope:'Host/Server', desc:'Toggles player respawns (server only).' },
-  { cmd:'DebugUnlockSimlations', cat:'Maps & Operations', scope:'Any', desc:'Unlocks simulation operations.' },
-  { cmd:'OperationTrainingAreaSwitch', cat:'Maps & Operations', scope:'Host/Server', desc:'Switches training area in the Operation Room.' },
-  { cmd:'all-scenes / active-scene', cat:'Maps & Operations', scope:'Any', desc:'Lists every scene name & build index in the game, or prints the active scene.' },
+  { cmd:'ToggleRespawns', cat:'Maps & Operations', scope:'Host/Server', blocks:true, desc:'Toggles player respawns in PvE (server only; flags HasCheated on raid completion).' },
+  { cmd:'DebugStartOperation', cat:'Maps & Operations', scope:'Host/Server', blocks:false, desc:'Starts an operation by scene name, infil name, and gamemode.' },
+  { cmd:'startOperation / RestartOperation / EndOperation', cat:'Maps & Operations', scope:'Host/Server', blocks:false, desc:'Starts, restarts, or ends the active operation.' },
+  { cmd:'DebugStartExfil', cat:'Maps & Operations', scope:'Host/Server', blocks:false, desc:'Triggers extraction immediately.' },
+  { cmd:'DebugUnlockSimlations', cat:'Maps & Operations', scope:'Any', blocks:false, desc:'Unlocks simulation operations.' },
+  { cmd:'OperationTrainingAreaSwitch', cat:'Maps & Operations', scope:'Host/Server', blocks:false, desc:'Switches training area in the Operation Room.' },
+  { cmd:'all-scenes / active-scene', cat:'Maps & Operations', scope:'Any', blocks:false, desc:'Lists every scene name & build index in the game, or prints the active scene.' },
   // Camera & World
-  { cmd:'ToggleFreeCamera', cat:'Camera & World', scope:'Any', desc:'Toggles free-fly spectator camera (use FreeCamera_SetSpeed / FreeCamera_SetCameraFOV to tune).' },
-  { cmd:'ToggleThirdPerson', cat:'Camera & World', scope:'Any', desc:'Toggles third-person camera view.' },
-  { cmd:'ToggleHelmetCam / ToggleBodyCam', cat:'Camera & World', scope:'Any', desc:'Toggles helmet cam or body cam view.' },
-  { cmd:'OpenAllDoors / CloseAllDoors / ResetAllDoors', cat:'Camera & World', scope:'Host/Server', desc:'Opens, closes, or resets all doors (useful for slap-charge / breaching tests).' },
-  { cmd:'ToggleRagdollsStayOnAfterDeath', cat:'Camera & World', scope:'Any', desc:'Keeps dead ragdolls active.' },
-  { cmd:'SetFoliageQuality / SetTerrainQuality', cat:'Camera & World', scope:'Any', desc:'Adjusts foliage or terrain quality on the fly.' },
-  { cmd:'spawn-polaris [dist] / despawn-polaris', cat:'Camera & World', scope:'Host/Server', desc:'Spawns/despawns a driveable Polaris in simulation operations.' },
+  { cmd:'spawn-polaris [dist]', cat:'Camera & World', scope:'Host/Server', blocks:true, desc:'Spawns a driveable Polaris in front of you in simulation ops (sets HasCheated = true).' },
+  { cmd:'despawn-polaris', cat:'Camera & World', scope:'Host/Server', blocks:false, desc:'Removes empty Polaris vehicles spawned with spawn-polaris.' },
+  { cmd:'ToggleFreeCamera', cat:'Camera & World', scope:'Any', blocks:false, desc:'Toggles free-fly spectator camera (tune with FreeCamera_SetSpeed / FreeCamera_SetCameraFOV).' },
+  { cmd:'ToggleThirdPerson', cat:'Camera & World', scope:'Any', blocks:false, desc:'Toggles third-person camera view.' },
+  { cmd:'ToggleHelmetCam / ToggleBodyCam', cat:'Camera & World', scope:'Any', blocks:false, desc:'Toggles helmet cam or body cam view.' },
+  { cmd:'TogglePlayerUI', cat:'Camera & World', scope:'Any', blocks:false, desc:'Hides or shows player HUD.' },
+  { cmd:'SetFOV / SetADSFOV / SetNVGFOV', cat:'Camera & World', scope:'Any', blocks:false, desc:'Overrides main camera, ADS, or NVG field of view.' },
+  { cmd:'OpenAllDoors / CloseAllDoors / ResetAllDoors', cat:'Camera & World', scope:'Host/Server', blocks:false, desc:'Opens, closes, or resets all doors (useful for slap-charge / breaching tests).' },
+  { cmd:'ToggleRagdollsStayOnAfterDeath', cat:'Camera & World', scope:'Any', blocks:false, desc:'Keeps dead ragdolls active.' },
+  { cmd:'SetFoliageQuality / SetTerrainQuality', cat:'Camera & World', scope:'Any', blocks:false, desc:'Adjusts foliage or terrain quality on the fly.' },
   // Console Utilities
-  { cmd:'man <command>', cat:'Console Utilities', scope:'Any', desc:'Prints exact parameter names, types, overloads, and description for any command.' },
-  { cmd:'bind / unbind / display-bindings', cat:'Console Utilities', scope:'Any', desc:'Binds a console command to a hotkey (e.g. quick RespawnAI or godmode).' },
-  { cmd:'clear', cat:'Console Utilities', scope:'Any', desc:'Clears the Quantum Console output.' },
-  { cmd:'enum-info <EnumType>', cat:'Console Utilities', scope:'Any', desc:'Prints all names & numeric values of an enum (e.g. enum-info BotArchetype or ArmourRating).' },
-  { cmd:'get-object-info <name>', cat:'Console Utilities', scope:'Any', desc:'Inspects a GameObject’s transform and attached components.' },
-  { cmd:'dev-whoami', cat:'Console Utilities', scope:'[DEV]', desc:'Prints whether your SteamID has developer/playtester console access.' }
+  { cmd:'man <command>', cat:'Console Utilities', scope:'Any', blocks:false, desc:'Prints exact parameter names, types, overloads, and description for any command.' },
+  { cmd:'bind / unbind / display-bindings', cat:'Console Utilities', scope:'Any', blocks:false, desc:'Binds a console command to a hotkey (e.g. quick RespawnAI or godmode).' },
+  { cmd:'clear', cat:'Console Utilities', scope:'Any', blocks:false, desc:'Clears the Quantum Console output.' },
+  { cmd:'enum-info <EnumType>', cat:'Console Utilities', scope:'Any', blocks:false, desc:'Prints all names & numeric values of an enum (e.g. enum-info BotArchetype or ArmourRating).' },
+  { cmd:'get-object-info <name>', cat:'Console Utilities', scope:'Any', blocks:false, desc:'Inspects a GameObject’s transform and attached components.' },
+  { cmd:'dev-bypass-cheatcheck', cat:'Console Utilities', scope:'[DEV]', blocks:false, desc:'Developer only. Ignores HasCheated locally so achievements/best times still register.' },
+  { cmd:'UnlockAchivement / ClearAchivement', cat:'Console Utilities', scope:'[DEV]', blocks:false, desc:'Developer only. Directly unlock or clear a Steam achievement by ID.' },
+  { cmd:'dev-whoami', cat:'Console Utilities', scope:'[DEV]', blocks:false, desc:'Prints whether your SteamID has developer/playtester console access.' }
 ];
 
 function renderCommands() {
   const q = document.getElementById('cmdSearch').value.trim().toLowerCase();
   const cat = document.getElementById('cmdCat').value;
+  const cheat = document.getElementById('cmdCheat').value;
   const filtered = CONSOLE_COMMANDS.filter(c => {
     if (cat !== 'all' && c.cat !== cat) return false;
+    if (cheat === 'blocks' && !c.blocks) return false;
+    if (cheat === 'safe' && c.blocks) return false;
     if (q && !(c.cmd.toLowerCase().includes(q) || c.desc.toLowerCase().includes(q) || c.cat.toLowerCase().includes(q))) return false;
     return true;
   });
   document.getElementById('cmdBody').innerHTML = filtered.map(c => {
     const scopeColor = c.scope === '[DEV]' ? 'var(--red)' : c.scope === 'Host/Server' ? 'var(--yellow)' : 'var(--green)';
+    const blkHtml = c.blocks
+      ? '<span class="badge stk-hi">YES (HasCheated)</span>'
+      : '<span style="color:var(--muted);font-size:12px;">No</span>';
     return `<tr>
       <td class="left mono"><b>${c.cmd}</b></td>
       <td class="left" style="color:var(--muted)">${c.cat}</td>
       <td class="left mono" style="color:${scopeColor}">${c.scope}</td>
+      <td class="left">${blkHtml}</td>
       <td class="left">${c.desc}</td>
     </tr>`;
   }).join('');
 }
 document.getElementById('cmdSearch').addEventListener('input', renderCommands);
 document.getElementById('cmdCat').addEventListener('change', renderCommands);
+document.getElementById('cmdCheat').addEventListener('change', renderCommands);
 renderCommands();
 
 // ============================================================

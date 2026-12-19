@@ -397,6 +397,9 @@ Disassembly of `BulletInstance.Travel` and `BulletInstance.ProcessBullet` confir
 
 OPERATOR uses **Quantum Console**. Run `man <command>` in-game to inspect exact parameter types and overloads. Commands marked `[DEV]` require a developer/playtester SteamID (`DevConsole.HasDevAccess`).
 
+**Commands verified to set `OperationsManager.HasCheated = true` (blocks Steam achievements, Permadeath extraction credit, and best times):**
+- `godmode`, `DemiGodmode`, `ToggleRespawns`, `DebugKillAll`, `DebugKillAllSpecific`, `DebugDestroyAllAi`, `ISR_Add500Missiles`, `spawn-polaris`, `atak-support-refill` (`[DEV]`).
+
 ### Health & Player
 - `godmode` / `DemiGodmode` — Full invulnerability / cannot die while still taking damage (flags session as cheated).
 - `checkHealth` — Prints current per-body-part HP.
