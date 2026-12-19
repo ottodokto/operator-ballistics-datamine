@@ -497,6 +497,51 @@
 
   <!-- TAB 3B: LEVEL INTEL -->
   <section id="tab-levels" class="tab">
+    <div class="card" style="margin-bottom:16px;" id="lvlMapCard">
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <div>
+          <h2 style="margin:0;">Interactive Tactical Level Map (ATAK Georeferenced)</h2>
+          <div style="font-size:12px;color:var(--muted);margin-top:2px;">Exact <code>WorldToImage</code> projection from <code>AtakMapAsset</code> + Unity scene <code>Transform</code> &amp; <code>BoxCollider</code> bounds. Click any level row below to jump to its map.</div>
+        </div>
+        <div style="min-width:290px;">
+          <select id="lvlMapSelect" style="margin:0;width:100%;"></select>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;font-size:12px;">
+        <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;background:var(--panel2);padding:4px 9px;border-radius:6px;border:1px solid var(--border);color:var(--text);">
+          <input type="checkbox" id="lyrExfil" checked style="width:auto;margin:0;accent-color:#22c55e;"> <span style="color:#22c55e;font-weight:700;">■</span> Exfil Zones
+        </label>
+        <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;background:var(--panel2);padding:4px 9px;border-radius:6px;border:1px solid var(--border);color:var(--text);">
+          <input type="checkbox" id="lyrTrigger" checked style="width:auto;margin:0;accent-color:#ef4444;"> <span style="color:#ef4444;font-weight:700;">■</span> Reinf. Trigger
+        </label>
+        <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;background:var(--panel2);padding:4px 9px;border-radius:6px;border:1px solid var(--border);color:var(--text);">
+          <input type="checkbox" id="lyrVehicle" checked style="width:auto;margin:0;accent-color:#f59e0b;"> <span style="color:#f59e0b;font-weight:700;">◆</span> Vehicles / Obj.
+        </label>
+        <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;background:var(--panel2);padding:4px 9px;border-radius:6px;border:1px solid var(--border);color:var(--text);">
+          <input type="checkbox" id="lyrBreaker" checked style="width:auto;margin:0;accent-color:#38bdf8;"> <span style="color:#38bdf8;font-weight:700;">⚡</span> Power Breakers
+        </label>
+        <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;background:var(--panel2);padding:4px 9px;border-radius:6px;border:1px solid var(--border);color:var(--text);">
+          <input type="checkbox" id="lyrInfil" checked style="width:auto;margin:0;accent-color:#a78bfa;"> <span style="color:#a78bfa;font-weight:700;">▲</span> Player Infils
+        </label>
+        <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;background:var(--panel2);padding:4px 9px;border-radius:6px;border:1px solid var(--border);color:var(--text);">
+          <input type="checkbox" id="lyrGrid" checked style="width:auto;margin:0;accent-color:#94a3b8;"> Grid
+        </label>
+        <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;background:var(--panel2);padding:4px 9px;border-radius:6px;border:1px solid var(--border);color:var(--text);">
+          <input type="checkbox" id="lyrBright" checked style="width:auto;margin:0;accent-color:#fbbf24;"> Night Boost
+        </label>
+        <span id="lvlMapCoords" class="mono" style="margin-left:auto;color:var(--muted);font-size:11px;">Hover map for world (X, Z)</span>
+      </div>
+
+      <div id="lvlMapStage" style="position:relative;width:100%;aspect-ratio:1200/818;background:#0b111b;border:1px solid var(--border);border-radius:8px;overflow:hidden;">
+        <img id="lvlMapImg" alt="ATAK Tactical Map" style="position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block;pointer-events:none;transition:filter .15s;">
+        <svg id="lvlMapSvg" viewBox="0 0 1200 818" style="position:absolute;inset:0;width:100%;height:100%;display:block;"></svg>
+        <div id="lvlMapTip" style="display:none;position:absolute;pointer-events:none;background:rgba(13,17,23,0.94);border:1px solid var(--border);border-radius:6px;padding:7px 10px;font-size:12px;color:var(--text);max-width:280px;z-index:10;box-shadow:0 4px 16px rgba(0,0,0,0.5);"></div>
+      </div>
+
+      <div id="lvlMapSummary" class="note" style="margin-top:10px;margin-bottom:0;"></div>
+    </div>
+
     <div class="grid grid-2" style="margin-bottom:16px;">
       <div class="card">
         <h2>L03 Violence Of Action — BTR-82A Trigger Mechanics</h2>
@@ -538,19 +583,19 @@
             </tr>
           </thead>
           <tbody>
-            <tr><td class="left mono">L03</td><td class="left"><b>Violence Of Action</b><br><span style="color:var(--muted);font-size:11px;">Mykolaiv Oblast, Ukraine</span></td><td class="left" style="color:var(--accent)">Spetsnaz III+ / IIIA Head &amp; Arms</td><td class="left" style="color:var(--red)"><b>1× BTR-82A</b></td><td class="left"><code>ReinforcementTrigger</code> zone OR <b>≤5 bots</b> (<code>timedBackup = false</code>)</td><td class="left" style="color:var(--muted)">None</td><td class="left">15s exfil; HVI Doc, HVI Phone, Walkie</td></tr>
-            <tr><td class="left mono">L04 / L05</td><td class="left"><b>Suburb / Cleanhouse</b><br><span style="color:var(--muted);font-size:11px;">Connecticut, USA</span></td><td class="left">Chest III &amp; IIA</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--green)"><b>1× PowerBox</b> (Day &amp; Night)</td><td class="left">CQB house clear; breaker cuts house lights</td></tr>
-            <tr><td class="left mono">L09 / L10</td><td class="left"><b>Darkwaters V2</b><br><span style="color:var(--muted);font-size:11px;">Off Coast of Somalia</span></td><td class="left" style="color:var(--green)">Unarmored</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--green)"><b>1× PowerBox</b> (Night L10)</td><td class="left">Maritime VBSS; Gulf of Aden #1</td></tr>
-            <tr><td class="left mono">L14 / L15</td><td class="left"><b>Georgia 1</b><br><span style="color:var(--muted);font-size:11px;">Adjara Province, Georgia</span></td><td class="left">Chest III &amp; IIIA</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left">South Caucasus #1</td></tr>
-            <tr><td class="left mono">L16 / L17</td><td class="left"><b>Afghanistan V2</b><br><span style="color:var(--muted);font-size:11px;">Kandahar Province</span></td><td class="left" style="color:var(--red)">Unarmored / IIA; <b>Khalil HVT IV</b></td><td class="left" style="color:var(--yellow)"><b>3× DShK Hilux</b> (Day L16 only)</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left">15s exfil; TEU + 3× Walkies; 20k BotVisionBlockers</td></tr>
-            <tr><td class="left mono">L19 / L25</td><td class="left"><b>Armenia</b><br><span style="color:var(--muted);font-size:11px;">Lori Province, Armenia</span></td><td class="left">BOSTOK III / Cold Ins. III</td><td class="left" style="color:var(--muted)">None (Static AA)</td><td class="left" style="color:var(--yellow)"><b>AI Reinforcements</b> (Day &amp; Night)</td><td class="left" style="color:var(--muted)">None</td><td class="left">15s exfil; Destroy <b>2× AA Batteries</b> + Dodgy Package + intel</td></tr>
-            <tr><td class="left mono">L20 / L24</td><td class="left"><b>Afghan Urban</b><br><span style="color:var(--muted);font-size:11px;">Kabul Streets</span></td><td class="left">Unarmored / IIA</td><td class="left" style="color:var(--yellow)"><b>4× DShK Hilux</b> (Day &amp; Night)</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left">Middle East #2; dense urban sightlines</td></tr>
-            <tr><td class="left mono">L21 / L23</td><td class="left"><b>Mexico Depot</b><br><span style="color:var(--muted);font-size:11px;">Sinaloa Highlands</span></td><td class="left">Cartel IIA</td><td class="left" style="color:var(--yellow)"><b>2× DShK Hilux</b> (Day &amp; Night)</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left">Mexico #1</td></tr>
-            <tr><td class="left mono">L22 / L29</td><td class="left"><b>Afghan Compounds</b><br><span style="color:var(--muted);font-size:11px;">Logar Province</span></td><td class="left">Unarmored / IIA</td><td class="left" style="color:var(--yellow)"><b>6× DShK Hilux</b> (Day) / <b>2×</b> (Night)</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--green)"><b>7× PowerBox</b> (Night L29)</td><td class="left">10s exfil; large multi-compound intel sweep</td></tr>
-            <tr><td class="left mono">L26</td><td class="left"><b>Afghan Base (COP Cobra)</b><br><span style="color:var(--muted);font-size:11px;">COP Cobra, Afghanistan</span></td><td class="left">Unarmored / IIA</td><td class="left" style="color:var(--muted)">None</td><td class="left">Base defense (~300 PAX)</td><td class="left" style="color:var(--muted)">None</td><td class="left">Excluded from Permadeath achievement runs</td></tr>
-            <tr><td class="left mono">L27 / L28</td><td class="left"><b>Syria Compound</b><br><span style="color:var(--muted);font-size:11px;">Deir ez-Zor, Eastern Syria</span></td><td class="left">ISIS / Standard IIA</td><td class="left" style="color:var(--yellow)"><b>3× DShK Hilux</b> (Day &amp; Night)</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--green)"><b>4× PowerBox</b> (Night L28)</td><td class="left">15s exfil; heavy intel sweep (laptops/drives/photos)</td></tr>
-            <tr><td class="left mono">L30</td><td class="left"><b>Ukraine Urban (WIP)</b><br><span style="color:var(--muted);font-size:11px;">Donetsk, Ukraine</span></td><td class="left">BOSTOK III</td><td class="left" style="color:var(--yellow)"><b>3× DShK Hilux</b></td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left">15s exfil; WIP scene</td></tr>
-            <tr><td class="left mono">L32 / L33 / L34</td><td class="left"><b>Mexico House / Jungle / Oil Tanker (WIP)</b></td><td class="left">Cartel IIA / Unarmored</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left">Infantry-only WIP maps</td></tr>
+            <tr style="cursor:pointer" onclick="selectLevelMap('l03')"><td class="left mono">L03</td><td class="left"><b>Violence Of Action</b><br><span style="color:var(--muted);font-size:11px;">Mykolaiv Oblast, Ukraine</span></td><td class="left" style="color:var(--accent)">Spetsnaz III+ / IIIA Head &amp; Arms</td><td class="left" style="color:var(--red)"><b>1× BTR-82A</b></td><td class="left"><code>ReinforcementTrigger</code> zone OR <b>≤5 bots</b> (<code>timedBackup = false</code>)</td><td class="left" style="color:var(--muted)">None</td><td class="left">15s exfil; HVI Doc, HVI Phone, Walkie</td></tr>
+            <tr style="cursor:pointer" onclick="selectLevelMap('l04')"><td class="left mono">L04 / L05</td><td class="left"><b>Suburb / Cleanhouse</b><br><span style="color:var(--muted);font-size:11px;">Connecticut, USA</span></td><td class="left">Chest III &amp; IIA</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--green)"><b>1× PowerBox</b> (Day &amp; Night)</td><td class="left">CQB house clear; breaker cuts house lights</td></tr>
+            <tr style="cursor:pointer" onclick="selectLevelMap('l09')"><td class="left mono">L09 / L10</td><td class="left"><b>Darkwaters V2</b><br><span style="color:var(--muted);font-size:11px;">Off Coast of Somalia</span></td><td class="left" style="color:var(--green)">Unarmored</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--green)"><b>1× PowerBox</b> (Night L10)</td><td class="left">Maritime VBSS; Gulf of Aden #1</td></tr>
+            <tr style="cursor:pointer" onclick="selectLevelMap('l14')"><td class="left mono">L14 / L15</td><td class="left"><b>Georgia 1</b><br><span style="color:var(--muted);font-size:11px;">Adjara Province, Georgia</span></td><td class="left">Chest III &amp; IIIA</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left">South Caucasus #1</td></tr>
+            <tr style="cursor:pointer" onclick="selectLevelMap('l16')"><td class="left mono">L16 / L17</td><td class="left"><b>Afghanistan V2</b><br><span style="color:var(--muted);font-size:11px;">Kandahar Province</span></td><td class="left" style="color:var(--red)">Unarmored / IIA; <b>Khalil HVT IV</b></td><td class="left" style="color:var(--yellow)"><b>3× DShK Hilux</b> (Day L16 only)</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left">15s exfil; TEU + 3× Walkies; 20k BotVisionBlockers</td></tr>
+            <tr style="cursor:pointer" onclick="selectLevelMap('l19')"><td class="left mono">L19 / L25</td><td class="left"><b>Armenia</b><br><span style="color:var(--muted);font-size:11px;">Lori Province, Armenia</span></td><td class="left">BOSTOK III / Cold Ins. III</td><td class="left" style="color:var(--muted)">None (Static AA)</td><td class="left" style="color:var(--yellow)"><b>AI Reinforcements</b> (Day &amp; Night)</td><td class="left" style="color:var(--muted)">None</td><td class="left">15s exfil; Destroy <b>2× AA Batteries</b> + Dodgy Package + intel</td></tr>
+            <tr style="cursor:pointer" onclick="selectLevelMap('l20')"><td class="left mono">L20 / L24</td><td class="left"><b>Afghan Urban</b><br><span style="color:var(--muted);font-size:11px;">Kabul Streets</span></td><td class="left">Unarmored / IIA</td><td class="left" style="color:var(--yellow)"><b>4× DShK Hilux</b> (Day &amp; Night)</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left">Middle East #2; dense urban sightlines</td></tr>
+            <tr style="cursor:pointer" onclick="selectLevelMap('l21')"><td class="left mono">L21 / L23</td><td class="left"><b>Mexico Depot</b><br><span style="color:var(--muted);font-size:11px;">Sinaloa Highlands</span></td><td class="left">Cartel IIA</td><td class="left" style="color:var(--yellow)"><b>2× DShK Hilux</b> (Day &amp; Night)</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left">Mexico #1</td></tr>
+            <tr style="cursor:pointer" onclick="selectLevelMap('l22')"><td class="left mono">L22 / L29</td><td class="left"><b>Afghan Compounds</b><br><span style="color:var(--muted);font-size:11px;">Logar Province</span></td><td class="left">Unarmored / IIA</td><td class="left" style="color:var(--yellow)"><b>6× DShK Hilux</b> (Day) / <b>2×</b> (Night)</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--green)"><b>7× PowerBox</b> (Night L29)</td><td class="left">10s exfil; large multi-compound intel sweep</td></tr>
+            <tr style="cursor:pointer" onclick="selectLevelMap('l26')"><td class="left mono">L26</td><td class="left"><b>Afghan Base (COP Cobra)</b><br><span style="color:var(--muted);font-size:11px;">COP Cobra, Afghanistan</span></td><td class="left">Unarmored / IIA</td><td class="left" style="color:var(--muted)">None</td><td class="left">Base defense (~300 PAX)</td><td class="left" style="color:var(--muted)">None</td><td class="left">Excluded from Permadeath achievement runs</td></tr>
+            <tr style="cursor:pointer" onclick="selectLevelMap('l27')"><td class="left mono">L27 / L28</td><td class="left"><b>Syria Compound</b><br><span style="color:var(--muted);font-size:11px;">Deir ez-Zor, Eastern Syria</span></td><td class="left">ISIS / Standard IIA</td><td class="left" style="color:var(--yellow)"><b>3× DShK Hilux</b> (Day &amp; Night)</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--green)"><b>4× PowerBox</b> (Night L28)</td><td class="left">15s exfil; heavy intel sweep (laptops/drives/photos)</td></tr>
+            <tr style="cursor:pointer" onclick="selectLevelMap('l30')"><td class="left mono">L30</td><td class="left"><b>Ukraine Urban (WIP)</b><br><span style="color:var(--muted);font-size:11px;">Donetsk, Ukraine</span></td><td class="left">BOSTOK III</td><td class="left" style="color:var(--yellow)"><b>3× DShK Hilux</b></td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left">15s exfil; WIP scene</td></tr>
+            <tr style="cursor:pointer" onclick="selectLevelMap('l32')"><td class="left mono">L32 / L33 / L34</td><td class="left"><b>Mexico House / Jungle / Oil Tanker (WIP)</b></td><td class="left">Cartel IIA / Unarmored</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left" style="color:var(--muted)">None</td><td class="left">Infantry-only WIP maps (select individually above)</td></tr>
           </tbody>
         </table>
       </div>
@@ -2125,6 +2170,233 @@ function renderWeight() {
 }
 document.getElementById('wtSlider').addEventListener('input', renderWeight);
 renderWeight();
+</script>
+<script src="maps/maps-data.js"></script>
+<script>
+// ===================== INTERACTIVE TACTICAL LEVEL MAP =====================
+(function() {
+  if (typeof LEVEL_MAPS === 'undefined' || !LEVEL_MAPS.length) return;
+  const W = 1200, H = 818;
+  const sel = document.getElementById('lvlMapSelect');
+  const img = document.getElementById('lvlMapImg');
+  const svg = document.getElementById('lvlMapSvg');
+  const tip = document.getElementById('lvlMapTip');
+  const stage = document.getElementById('lvlMapStage');
+  const sumEl = document.getElementById('lvlMapSummary');
+  const coordEl = document.getElementById('lvlMapCoords');
+
+  LEVEL_MAPS.forEach(m => {
+    const opt = document.createElement('option');
+    opt.value = m.id;
+    opt.textContent = m.label + (m.img ? '' : ' [Grid]');
+    sel.appendChild(opt);
+  });
+
+  function currentMap() {
+    return LEVEL_MAPS.find(m => m.id === sel.value) || LEVEL_MAPS[0];
+  }
+
+  function toPx(m, x, z) {
+    const u = (x - (m.cx - m.sx * 0.5)) / m.sx;
+    const v = (z - (m.cz - m.sz * 0.5)) / m.sz;
+    return [u * W, (1 - v) * H];
+  }
+  function toWorld(m, px, py) {
+    const u = px / W, v = 1 - py / H;
+    return [m.cx - m.sx * 0.5 + u * m.sx, m.cz - m.sz * 0.5 + v * m.sz];
+  }
+
+  function niceStep(span) {
+    const raw = span / 8;
+    const steps = [10, 20, 25, 50, 100, 200, 250, 500];
+    return steps.find(s => s >= raw) || 500;
+  }
+
+  function esc(s) {
+    return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function renderLevelMap() {
+    const m = currentMap();
+    const showExfil = document.getElementById('lyrExfil').checked;
+    const showTrig = document.getElementById('lyrTrigger').checked;
+    const showVeh = document.getElementById('lyrVehicle').checked;
+    const showBrk = document.getElementById('lyrBreaker').checked;
+    const showInf = document.getElementById('lyrInfil').checked;
+    const showGrid = document.getElementById('lyrGrid').checked;
+    const bright = document.getElementById('lyrBright').checked;
+
+    if (m.img) {
+      img.src = m.img;
+      img.style.display = 'block';
+      img.style.filter = (m.dark && bright) ? 'brightness(2.7) contrast(1.25)' : 'none';
+    } else {
+      img.style.display = 'none';
+    }
+
+    const pxPerM_X = W / m.sx;
+    const pxPerM_Z = H / m.sz;
+    const xMin = m.cx - m.sx * 0.5, xMax = m.cx + m.sx * 0.5;
+    const zMin = m.cz - m.sz * 0.5, zMax = m.cz + m.sz * 0.5;
+
+    let parts = [];
+    parts.push(`<defs>
+      <pattern id="reinfHatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <line x1="0" y1="0" x2="0" y2="12" stroke="rgba(239,68,68,0.45)" stroke-width="3"/>
+      </pattern>
+      <filter id="lblShadow" x="-20%" y="-20%" width="140%" height="140%">
+        <feDropShadow dx="0" dy="1" stdDeviation="1.5" flood-color="#000" flood-opacity="0.95"/>
+      </filter>
+    </defs>`);
+
+    // Grid
+    if (showGrid || !m.img) {
+      const step = niceStep(m.sx);
+      const gx0 = Math.ceil(xMin / step) * step;
+      const gz0 = Math.ceil(zMin / step) * step;
+      const stroke = m.img ? 'rgba(255,255,255,0.12)' : 'rgba(148,163,184,0.22)';
+      const lblCol = m.img ? 'rgba(255,255,255,0.48)' : 'rgba(148,163,184,0.75)';
+      for (let gx = gx0; gx <= xMax; gx += step) {
+        const [px] = toPx(m, gx, m.cz);
+        parts.push(`<line x1="${px.toFixed(1)}" y1="0" x2="${px.toFixed(1)}" y2="${H}" stroke="${stroke}" stroke-width="1"/>`);
+        parts.push(`<text x="${(px+4).toFixed(1)}" y="${H-6}" fill="${lblCol}" font-size="11" font-family="monospace">X:${gx}</text>`);
+      }
+      for (let gz = gz0; gz <= zMax; gz += step) {
+        const [, py] = toPx(m, m.cx, gz);
+        parts.push(`<line x1="0" y1="${py.toFixed(1)}" x2="${W}" y2="${py.toFixed(1)}" stroke="${stroke}" stroke-width="1"/>`);
+        parts.push(`<text x="6" y="${(py-4).toFixed(1)}" fill="${lblCol}" font-size="11" font-family="monospace">Z:${gz}</text>`);
+      }
+    }
+
+    // Draw order: triggers -> exfils -> infils -> breakers -> vehicles/objectives
+    const order = { trigger: 1, exfil: 2, infil: 3, breaker: 4, vehicle: 5, objective: 6, reinf_spawn: 6 };
+    const sorted = [...m.items].sort((a,b) => (order[a.kind]||9) - (order[b.kind]||9));
+
+    sorted.forEach((it, idx) => {
+      if (it.kind === 'exfil' && !showExfil) return;
+      if ((it.kind === 'trigger' || it.kind === 'reinf_spawn') && !showTrig) return;
+      if ((it.kind === 'vehicle' || it.kind === 'objective') && !showVeh) return;
+      if (it.kind === 'breaker' && !showBrk) return;
+      if (it.kind === 'infil' && !showInf) return;
+
+      const [px, py] = toPx(m, it.x, it.z);
+      const dataAttr = `data-idx="${idx}" class="map-hit" style="cursor:pointer"`;
+
+      if (it.kind === 'trigger') {
+        const rw = Math.max(10, (it.w || 20) * pxPerM_X);
+        const rh = Math.max(10, (it.h || 20) * pxPerM_Z);
+        const rot = it.yaw ? ` transform="rotate(${it.yaw.toFixed(1)} ${px.toFixed(1)} ${py.toFixed(1)})"` : '';
+        parts.push(`<g ${dataAttr}${rot}>
+          <rect x="${(px-rw/2).toFixed(1)}" y="${(py-rh/2).toFixed(1)}" width="${rw.toFixed(1)}" height="${rh.toFixed(1)}" fill="url(#reinfHatch)" stroke="#ef4444" stroke-width="2.5" stroke-dasharray="8 4"/>
+          <text x="${px.toFixed(1)}" y="${py.toFixed(1)}" text-anchor="middle" fill="#fecaca" font-size="14" font-weight="700" filter="url(#lblShadow)">REINFORCEMENT TRIGGER</text>
+          <text x="${px.toFixed(1)}" y="${(py+17).toFixed(1)}" text-anchor="middle" fill="#fca5a5" font-size="11" font-family="monospace" filter="url(#lblShadow)">${it.w}m × ${it.h}m</text>
+        </g>`);
+      } else if (it.kind === 'exfil') {
+        if (it.w && it.h) {
+          const rw = Math.max(14, it.w * pxPerM_X);
+          const rh = Math.max(14, it.h * pxPerM_Z);
+          const rot = it.yaw ? ` transform="rotate(${it.yaw.toFixed(1)} ${px.toFixed(1)} ${py.toFixed(1)})"` : '';
+          parts.push(`<g ${dataAttr}>
+            <rect x="${(px-rw/2).toFixed(1)}" y="${(py-rh/2).toFixed(1)}" width="${rw.toFixed(1)}" height="${rh.toFixed(1)}"${rot} fill="rgba(34,197,94,0.26)" stroke="#22c55e" stroke-width="2.2" rx="3"/>
+            <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.5" fill="#22c55e"/>
+            <text x="${px.toFixed(1)}" y="${(py - rh/2 - 6).toFixed(1)}" text-anchor="middle" fill="#86efac" font-size="11" font-weight="700" filter="url(#lblShadow)">${esc(it.name)}</text>
+          </g>`);
+        } else {
+          parts.push(`<g ${dataAttr}>
+            <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="12" fill="rgba(34,197,94,0.22)" stroke="#22c55e" stroke-width="2" stroke-dasharray="4 3"/>
+            <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4" fill="#22c55e"/>
+            <text x="${px.toFixed(1)}" y="${(py-16).toFixed(1)}" text-anchor="middle" fill="#86efac" font-size="11" font-weight="700" filter="url(#lblShadow)">${esc(it.name)}</text>
+          </g>`);
+        }
+      } else if (it.kind === 'infil') {
+        const s = 8;
+        const pts = `${px.toFixed(1)},${(py-s).toFixed(1)} ${(px+s).toFixed(1)},${(py+s).toFixed(1)} ${(px-s).toFixed(1)},${(py+s).toFixed(1)}`;
+        parts.push(`<g ${dataAttr}>
+          <polygon points="${pts}" fill="#a78bfa" stroke="#1e1b4b" stroke-width="1.8"/>
+          <text x="${px.toFixed(1)}" y="${(py+20).toFixed(1)}" text-anchor="middle" fill="#ddd6fe" font-size="10.5" font-weight="600" filter="url(#lblShadow)">${esc(it.name)}</text>
+        </g>`);
+      } else if (it.kind === 'breaker') {
+        parts.push(`<g ${dataAttr}>
+          <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="9" fill="#0c4a6e" stroke="#38bdf8" stroke-width="2"/>
+          <text x="${px.toFixed(1)}" y="${(py+4).toFixed(1)}" text-anchor="middle" fill="#e0f2fe" font-size="11" font-weight="700">⚡</text>
+        </g>`);
+      } else if (it.kind === 'vehicle') {
+        const isBtr = /btr/i.test(it.name);
+        const col = isBtr ? '#ef4444' : '#f59e0b';
+        const s = isBtr ? 11 : 8;
+        const pts = `${px.toFixed(1)},${(py-s).toFixed(1)} ${(px+s).toFixed(1)},${py.toFixed(1)} ${px.toFixed(1)},${(py+s).toFixed(1)} ${(px-s).toFixed(1)},${py.toFixed(1)}`;
+        parts.push(`<g ${dataAttr}>
+          <polygon points="${pts}" fill="${col}" stroke="#111827" stroke-width="2"/>
+          <text x="${px.toFixed(1)}" y="${(py - s - 5).toFixed(1)}" text-anchor="middle" fill="${isBtr ? '#fecaca' : '#fde68a'}" font-size="${isBtr ? 12 : 10.5}" font-weight="700" filter="url(#lblShadow)">${esc(it.name)}</text>
+        </g>`);
+      } else if (it.kind === 'objective') {
+        parts.push(`<g ${dataAttr}>
+          <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="9" fill="#831843" stroke="#ec4899" stroke-width="2"/>
+          <text x="${px.toFixed(1)}" y="${(py+4).toFixed(1)}" text-anchor="middle" fill="#fbcfe8" font-size="11" font-weight="700">★</text>
+          <text x="${px.toFixed(1)}" y="${(py-13).toFixed(1)}" text-anchor="middle" fill="#f9a8d4" font-size="10.5" font-weight="700" filter="url(#lblShadow)">${esc(it.name)}</text>
+        </g>`);
+      }
+    });
+
+    // North arrow + scale bar
+    const barM = niceStep(m.sx);
+    const barPx = Math.min(260, barM * pxPerM_X);
+    parts.push(`<g transform="translate(${W-52}, 26)">
+      <circle cx="0" cy="0" r="18" fill="rgba(11,17,27,0.78)" stroke="rgba(148,163,184,0.5)" stroke-width="1.2"/>
+      <polygon points="0,-12 5,4 0,0 -5,4" fill="#ef4444"/>
+      <text x="0" y="14" text-anchor="middle" fill="#e2e8f0" font-size="10" font-weight="700">N (+Z)</text>
+    </g>`);
+    parts.push(`<g transform="translate(18, ${H-32})">
+      <rect x="-6" y="-14" width="${(barPx+20).toFixed(1)}" height="24" rx="4" fill="rgba(11,17,27,0.78)" stroke="rgba(148,163,184,0.35)"/>
+      <line x1="4" y1="2" x2="${(4+barPx).toFixed(1)}" y2="2" stroke="#e2e8f0" stroke-width="2.5"/>
+      <line x1="4" y1="-3" x2="4" y2="6" stroke="#e2e8f0" stroke-width="2"/>
+      <line x1="${(4+barPx).toFixed(1)}" y1="-3" x2="${(4+barPx).toFixed(1)}" y2="6" stroke="#e2e8f0" stroke-width="2"/>
+      <text x="${(4+barPx/2).toFixed(1)}" y="-3" text-anchor="middle" fill="#e2e8f0" font-size="11" font-family="monospace">${barM} m</text>
+    </g>`);
+
+    svg.innerHTML = parts.join('');
+    sumEl.innerHTML = `<b>${esc(m.label)}</b> — AO bounds: <code class="mono">${m.sx.toFixed(0)}m × ${m.sz.toFixed(0)}m</code> (center <code>${m.cx}, ${m.cz}</code>). ${esc(m.summary)}`;
+
+    // Bind tooltips
+    svg.querySelectorAll('.map-hit').forEach(el => {
+      const it = sorted[+el.dataset.idx];
+      el.addEventListener('mouseenter', e => {
+        const sizeTxt = (it.w && it.h) ? `<br>Collider: <code>${it.w}m × ${it.h}m</code>${it.yaw ? ` (yaw ${it.yaw}°)` : ''}` : '';
+        const noteTxt = it.note ? `<br><span style="color:var(--muted)">${esc(it.note)}</span>` : '';
+        tip.innerHTML = `<b>${esc(it.name)}</b> <span style="color:var(--muted)">(${it.kind})</span><br>World: <code>X=${it.x}, Z=${it.z}</code>${sizeTxt}${noteTxt}`;
+        tip.style.display = 'block';
+      });
+      el.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+    });
+  }
+
+  stage.addEventListener('mousemove', e => {
+    const r = stage.getBoundingClientRect();
+    const rx = (e.clientX - r.left) / r.width;
+    const ry = (e.clientY - r.top) / r.height;
+    const m = currentMap();
+    const [wx, wz] = toWorld(m, rx * W, ry * H);
+    coordEl.textContent = `World X: ${wx.toFixed(1)} m, Z: ${wz.toFixed(1)} m`;
+    if (tip.style.display === 'block') {
+      const tx = Math.min(r.width - tip.offsetWidth - 10, Math.max(10, e.clientX - r.left + 14));
+      const ty = Math.min(r.height - tip.offsetHeight - 10, Math.max(10, e.clientY - r.top + 14));
+      tip.style.left = tx + 'px';
+      tip.style.top = ty + 'px';
+    }
+  });
+  stage.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+
+  ['lvlMapSelect','lyrExfil','lyrTrigger','lyrVehicle','lyrBreaker','lyrInfil','lyrGrid','lyrBright']
+    .forEach(id => document.getElementById(id).addEventListener('change', renderLevelMap));
+
+  window.selectLevelMap = function(id) {
+    sel.value = id;
+    renderLevelMap();
+    document.getElementById('lvlMapCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  renderLevelMap();
+})();
 </script>
 </body>
 </html>
