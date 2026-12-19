@@ -408,14 +408,14 @@ OPERATOR uses **Quantum Console**. Run `man <command>` in-game to inspect exact 
 - `ToggleFriendlyFire` — Toggles friendly fire (Host/Server).
 
 ### AI & Bot Testing (Host/Server)
-- `AI_ToggleBrainAI` — Freezes/unfreezes bot AI brains (stationary targets).
-- `AI_ToggleEyes` — Blinds/unblinds bots so they don't shoot back.
-- `SetAIAgentsState` / `SetAIAnimationState` / `SetAIRagdollState` — Toggles bot movement, animations, or ragdolls.
+- `SetBotViewDistanceMultiplier 0` — Blinds bots cleanly in any shipped map (sets sight range multiplier to `0`).
+- `SetAIAgentsState false` / `SetAIAnimationState false` / `SetAIRagdollState` — Freezes bot movement, animations, or toggles ragdolls.
 - `GetAICount` — Prints live bot count.
 - `SERVERONLY_CustomAISpawnList_RemoveAll` & `SERVERONLY_CustomAISpawnList_AddAI` — Clears/adds specific `BotArchetype`s to a custom spawn list.
 - `RespawnCustomAI` / `RespawnAI` — Spawns custom or standard level bots.
-- `DebugKillAll` / `DebugKillAllSpecific` / `DebugDestroyAllAi` — Clears bots.
-- `SetAIDifficulty` / `SetBotViewDistanceMultiplier` — Tunes bot difficulty / sight range.
+- `DebugKillAll` / `DebugKillAllSpecific` / `DebugDestroyAllAi` — Clears bots *(flags `HasCheated = true`)*.
+- `SetAIDifficulty <0-3>` — Tunes bot difficulty (`0–3`).
+- *(Note: `AI_ToggleEyes`, `AI_ToggleBrainAI`, `AI_ToggleMeshes`, and `AI_TogglePuppet` live on `DebugToggleMesh`, which is not placed in shipped scenes.)*
 
 ### Weapons, Gear & Ballistics Diagnostics
 - `ToggleGunDebugLogs` — Enables verbose gun/ballistics logging to `Player.log`.
